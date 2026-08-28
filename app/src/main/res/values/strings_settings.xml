@@ -1,0 +1,158 @@
+<resources>
+    <!-- V0.3.6 — Settings + Subscriptions screens (English default).
+         Display text only: category IDs, feedId, DataStore keys, refresh interval values and
+         readerTheme values (system/light/dark) are persisted business values and stay untouched.
+         Shared keys live in strings_common.xml / strings_errors.xml / strings_language.xml /
+         strings_ai.xml / plurals.xml and are NOT redefined here. -->
+
+    <!-- ============================ Section titles ============================ -->
+    <string name="settings_section_refresh">Refresh</string>
+    <string name="settings_section_feeds">Subscriptions</string>
+    <string name="settings_section_brief">Brief</string>
+    <string name="settings_section_notifications">Notifications</string>
+    <string name="settings_section_ai">AI</string>
+    <string name="settings_section_block">Content filter</string>
+    <string name="settings_section_reading">Reading</string>
+    <string name="settings_section_home_categories">Home categories</string>
+    <string name="settings_section_category_order">Category order</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_section_storage">Storage</string>
+    <string name="settings_section_about">About</string>
+
+    <!-- ============================ Refresh ============================ -->
+    <string name="settings_refresh_frequency">Background refresh frequency</string>
+    <string name="settings_refresh_manual">Manual</string>
+    <string name="settings_refresh_minutes">%1$d min</string>
+    <string name="settings_refresh_hours">%1$d hr</string>
+    <string name="settings_auto_refresh_on_open">Refresh automatically when the app opens</string>
+
+    <!-- ============================ Source health ============================ -->
+    <string name="settings_feeds_hint">Manage sources on the Subscriptions page; this list shows their latest refresh status.</string>
+    <string name="settings_feeds_empty">No enabled sources</string>
+    <string name="settings_feed_never_updated">Never updated</string>
+    <string name="settings_feed_status_ok">✓ %1$s</string>
+    <string name="settings_feed_status_failed">✗ Failed %1$s</string>
+    <string name="settings_feed_status_idle">· %1$s</string>
+
+    <!-- ============================ Brief ============================ -->
+    <string name="settings_brief_hint">Briefs are generated on the Brief page; if AI is unavailable it falls back to a rule-based brief.</string>
+
+    <!-- ============================ Notifications ============================ -->
+    <string name="settings_notifications_enable">Enable notifications</string>
+    <string name="settings_notifications_permission_missing">Notification permission not granted — tap to grant</string>
+    <string name="settings_notifications_open_system">Open system notification settings</string>
+    <string name="settings_notifications_categories">Per-category notifications</string>
+    <string name="settings_keywords_title">Watched keywords (matches get a higher notification priority)</string>
+    <string name="settings_keywords_placeholder">e.g. OpenAI, Oil price…</string>
+
+    <!-- ============================ Content filter ============================ -->
+    <string name="settings_block_keywords_title">Blocked keywords (hides items matching the title or summary)</string>
+    <string name="settings_block_keywords_placeholder">e.g. gossip, a celebrity name…</string>
+    <string name="settings_hidden_sources_title">Hidden sources (still subscribed, hidden from Home only)</string>
+    <string name="settings_hidden_sources_empty">No hidden sources</string>
+    <string name="settings_hidden_sources_unhide">Unhide</string>
+    <string name="settings_hidden_sources_tip">To hide a source: Subscriptions → edit that source → turn on “Hide from Home”.</string>
+
+    <!-- ============================ AI providers ============================ -->
+    <string name="settings_ai_active">In use: %1$s · %2$s</string>
+    <string name="settings_ai_active_none">In use: not configured</string>
+    <string name="settings_ai_saved_providers">Saved providers (tap to switch)</string>
+    <string name="settings_ai_add_provider">+ Add provider</string>
+    <string name="settings_ai_recommend">Recommended: Zhipu GLM Flash is free and reachable from mainland China. You can save several providers and switch at any time.</string>
+    <string name="settings_ai_field_name">Name</string>
+    <!-- Auto-generated provider name when the user leaves the field blank. -->
+    <string name="settings_ai_default_name">Custom provider</string>
+    <string name="settings_ai_field_base_url">Base URL</string>
+    <string name="settings_ai_field_api_key">API Key</string>
+    <string name="settings_ai_field_api_key_saved">API Key (saved — leave blank to keep it)</string>
+    <string name="settings_ai_field_model">Model</string>
+    <string name="settings_ai_save_and_enable">Save and enable</string>
+    <string name="settings_ai_testing">Testing…</string>
+    <string name="settings_ai_test_connection">Test Connection</string>
+
+    <!-- ============================ Reading ============================ -->
+    <string name="settings_reading_font_size">Font size</string>
+    <string name="settings_reading_font_small">Small</string>
+    <string name="settings_reading_font_medium">Medium</string>
+    <string name="settings_reading_font_large">Large</string>
+    <string name="settings_reading_theme">Reading theme (reader page only)</string>
+    <string name="settings_reading_theme_system">Follow system</string>
+    <string name="settings_reading_theme_light">Light</string>
+    <string name="settings_reading_theme_dark">Dark</string>
+
+    <!-- ============================ Home categories ============================ -->
+    <string name="settings_home_categories_hint">Choose which categories appear on Home</string>
+    <string name="settings_category_order_hint">Reorder the category tabs on Home</string>
+
+    <!-- ============================ Data / OPML ============================ -->
+    <string name="settings_data_opml_hint">OPML import/export is in the top right of the Subscriptions page.</string>
+
+    <!-- ============================ Storage ============================ -->
+    <string name="settings_storage_db">Database: %1$s · %2$s (%3$s protected as favorites)</string>
+    <string name="settings_storage_cache">Translation cache: %1$s · AI summaries: %2$s · Image cache: %3$s</string>
+    <string name="settings_storage_retention">Data retention</string>
+    <string name="settings_storage_clear_image_cache">Clear image cache</string>
+    <string name="settings_storage_retention_note">Only non-favorite old articles are removed</string>
+
+    <!-- ============================ About ============================ -->
+    <string name="settings_about_reliability_title">Background refresh reliability</string>
+    <string name="settings_about_reliability_body">Set this app to “not battery optimized” in system settings; on some Android skins you also need to allow autostart and lock it in the background. Even when background work is restricted, opening the app still refreshes.</string>
+    <string name="settings_about_battery">Battery optimization settings</string>
+    <!-- %1$s = app name (localized brand), %2$s = version identity -->
+    <string name="settings_about_version">%1$s v%2$s · All data stays on this device</string>
+
+    <!-- ============================ Settings snackbars ============================ -->
+    <string name="settings_msg_category_order_updated">Category order updated</string>
+    <string name="settings_msg_retention_cleaned">Old articles removed: %1$d (favorites are unaffected)</string>
+    <string name="settings_msg_retention_all">Now keeping all articles</string>
+    <string name="settings_msg_image_cache_cleared">Image cache cleared</string>
+    <string name="settings_msg_notification_permission">Please grant notification permission in the system dialog or system settings</string>
+    <string name="settings_msg_provider_switched">Switched to %1$s</string>
+    <string name="settings_msg_provider_fields_required">Base URL and Model cannot be empty</string>
+    <string name="settings_msg_provider_saved">Saved and enabled “%1$s”</string>
+    <string name="settings_msg_provider_deleted">Provider configuration deleted</string>
+    <string name="settings_msg_test_fields_required">Please fill in Base URL and Model first</string>
+    <string name="settings_msg_test_ok">✓ Connected</string>
+
+    <!-- ============================ Subscriptions screen ============================ -->
+    <string name="subs_title">Manage subscriptions</string>
+    <string name="subs_empty_title">No sources yet</string>
+    <string name="subs_empty_hint">Tap + in the top right to add an RSS address</string>
+    <string name="subs_filter_all">All (%1$d)</string>
+    <string name="subs_filter_enabled">Enabled (%1$d)</string>
+    <string name="subs_search_results">Search results</string>
+    <!-- %1$s = source count (plural), %2$s = enabled count (plural) -->
+    <string name="subs_group_summary">%1$s · %2$s</string>
+    <string name="subs_badge_builtin">Built-in</string>
+    <string name="subs_badge_custom">Custom</string>
+    <string name="subs_status_unavailable_warn">⚠ Temporarily unavailable</string>
+    <string name="subs_status_unavailable">Temporarily unavailable</string>
+    <string name="subs_status_stale">Not updated for a long time</string>
+    <string name="subs_status_pending_first">Awaiting first update</string>
+    <string name="subs_status_ok">Healthy</string>
+    <string name="subs_notify_badge_important">🔔 Important only</string>
+    <string name="subs_notify_badge_all">🔔 All</string>
+    <string name="subs_add_title">Add RSS subscription</string>
+    <string name="subs_add_url_label">RSS / Atom / RSSHub address</string>
+    <string name="subs_add_preview">Fetch preview</string>
+    <string name="subs_category_label">Category</string>
+    <string name="subs_edit_title">Edit source</string>
+    <string name="subs_field_name">Name</string>
+    <string name="subs_notify_mode_title">Notification mode</string>
+    <string name="subs_notify_mode_all">All notifications</string>
+    <string name="subs_notify_mode_important">Important only</string>
+    <string name="subs_notify_mode_silent">Silent</string>
+    <string name="subs_hide_from_home">Hide from Home</string>
+    <string name="subs_feed_url">Feed URL: %1$s</string>
+
+    <!-- ============================ Subscriptions snackbars ============================ -->
+    <string name="subs_preview_ok">✓ %1$s · articles found: %2$d</string>
+    <string name="subs_msg_added">Added: %1$s</string>
+    <string name="subs_msg_enabled_updating">“%1$s” enabled, fetching for the first time…</string>
+    <string name="subs_msg_update_done">“%1$s” updated · new articles: %2$d</string>
+    <string name="subs_msg_update_failed_network">Could not update “%1$s” — please check your network</string>
+    <string name="subs_msg_update_failed">Could not update “%1$s”</string>
+    <string name="subs_msg_opml_empty">No sources found in that OPML file</string>
+    <string name="subs_msg_opml_imported">Sources imported: %1$d</string>
+    <string name="subs_msg_opml_exported">Sources exported: %1$d</string>
+</resources>

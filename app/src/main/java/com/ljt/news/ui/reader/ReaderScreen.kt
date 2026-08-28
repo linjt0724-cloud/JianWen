@@ -1,0 +1,604 @@
+package com.ljt.news.ui.reader
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import android.webkit.WebView
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import com.ljt.news.R
+import com.ljt.news.ui.common.asString
+import com.ljt.news.ui.common.resolve
+import com.ljt.news.ui.util.relativeTime
+import com.ljt.news.domain.Bilingual
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReaderScreen(articleId: Long, onBack: () -> Unit, viewModel: ReaderViewModel = viewModel()) {
+    val state by viewModel.state.collectAsState()
+    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    var showNote by remember { mutableStateOf(false) }
+
+    // V0.2.3: reader-only font scale & theme override
+    val fontScale by com.ljt.news.NewsGraph.settingsRepository.readerFontScale.collectAsState(initial = 1)
+    val readerThemePref by com.ljt.news.NewsGraph.settingsRepository.readerTheme.collectAsState(initial = "system")
+    val sysDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val scheme = when {
+        readerThemePref == "system" || readerThemePref == "dark" == sysDark -> MaterialTheme.colorScheme
+        readerThemePref == "dark" -> androidx.compose.material3.darkColorScheme()
+        else -> androidx.compose.material3.lightColorScheme()
+    }
+    val factor = when (fontScale) { 0 -> 0.875f; 2 -> 1.15f; else -> 1f }
+    val base = MaterialTheme.typography
+    val scaledTypography = if (factor == 1f) base else base.copy(
+        headlineSmall = base.headlineSmall.copy(fontSize = base.headlineSmall.fontSize * factor),
+        titleMedium = base.titleMedium.copy(fontSize = base.titleMedium.fontSize * factor),
+        titleLarge = base.titleLarge.copy(fontSize = base.titleLarge.fontSize * factor),
+        bodyLarge = base.bodyLarge.copy(fontSize = base.bodyLarge.fontSize * factor),
+        bodyMedium = base.bodyMedium.copy(fontSize = base.bodyMedium.fontSize * factor),
+        labelMedium = base.labelMedium.copy(fontSize = base.labelMedium.fontSize * factor),
+    )
+
+    LaunchedEffect(articleId) {
+        // V0.3.1: history is recorded inside load() once the article row arrives —
+        // calling markRead() here raced the load and left history permanently empty.
+        viewModel.load(articleId)
+    }
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { snackbar.showSnackbar(it.resolve(context)) }
+    }
+    DisposableEffect(Unit) {
+        onDispose { viewModel.releaseTts() }
+    }
+
+    MaterialTheme(colorScheme = scheme, typography = scaledTypography) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = {
+                        viewModel.releaseTts()
+                        onBack()
+                    }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                    }
+                },
+                actions = {
+                    state.article?.let { article ->
+                        IconButton(onClick = { viewModel.toggleReadLater() }) {
+                            Icon(
+                                if (article.readLater) Icons.Filled.Bookmarks else Icons.Filled.BookmarkBorder,
+                                contentDescription = stringResource(R.string.cd_read_later),
+                            )
+                        }
+                        IconButton(onClick = { showNote = true }) {
+                            Icon(Icons.Filled.EditNote, contentDescription = stringResource(R.string.cd_note))
+                        }
+                        IconButton(onClick = { viewModel.toggleFavorite() }) {
+                            Icon(
+                                if (article.favorite) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                                contentDescription = stringResource(R.string.cd_favorite),
+                            )
+                        }
+                        IconButton(onClick = {
+                            if (article.link.isNotBlank()) {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(article.link)))
+                                }
+                            }
+                        }) {
+                            Icon(Icons.Filled.OpenInBrowser, contentDescription = stringResource(R.string.cd_open_original))
+                        }
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        when {
+            state.loading -> Column(
+                Modifier.fillMaxSize().padding(padding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) { Spacer(Modifier.height(80.dp)); CircularProgressIndicator() }
+
+            state.article == null -> Text(
+                stringResource(R.string.reader_missing),
+                modifier = Modifier.padding(padding).padding(32.dp),
+            )
+
+            else -> ReaderBody(state = state, viewModel = viewModel, contentPadding = padding)
+        }
+    }
+    }
+
+    if (showNote) {
+        NoteDialog(
+            initial = state.article?.note,
+            onSave = { viewModel.saveNote(it); showNote = false },
+            onDismiss = { showNote = false },
+        )
+    }
+}
+
+@Composable
+private fun NoteDialog(initial: String?, onSave: (String?) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(initial ?: "") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.reader_note_title)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = { Text(stringResource(R.string.reader_note_placeholder)) },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text(stringResource(R.string.action_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReaderBody(state: ReaderUiState, viewModel: ReaderViewModel, contentPadding: PaddingValues) {
+    val article = state.article!!
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(contentPadding)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+    ) {
+        // V0.2.3: hero image with graceful degradation (no image / load failure → neutral box)
+        article.imageUrl?.takeIf { it.startsWith("http") }?.let { url ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(190.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                AsyncImage(
+                    model = url,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(190.dp),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
+        // V0.2.3: zh title primary when available; original as secondary — never blank, never duplicated
+        // V0.3.1 fix: SelectionContainer is a text-selection scope, NOT a layout — putting
+        // the two titles + spacer as its direct children made them overlap. A Column inside
+        // provides the vertical arrangement while keeping the whole block selectable.
+        val zhTitle = article.titleZh?.takeIf { it.isNotBlank() }
+        SelectionContainer {
+            Column {
+                if (zhTitle != null) {
+                    Text(zhTitle, style = MaterialTheme.typography.headlineSmall)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        article.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(article.title, style = MaterialTheme.typography.headlineSmall)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(
+            R.string.reader_meta,
+            article.feedName,
+            exactTime(article.publishedAt),
+            relativeTime(article.publishedAt),
+        ),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        article.link.takeIf { it.isNotBlank() }?.let { link ->
+            domainOf(link)?.let { domain ->
+                Text(domain, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline)
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // reading mode switch
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            Bilingual.Mode.entries.forEachIndexed { index, mode ->
+                SegmentedButton(
+                    selected = state.mode == mode,
+                    onClick = { viewModel.setMode(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = Bilingual.Mode.entries.size),
+                ) { Text(mode.label(), style = MaterialTheme.typography.labelMedium) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        if (state.mode == Bilingual.Mode.BILINGUAL) {
+            // V0.2.3: legend so the user can tell original vs translation at a glance
+            Text(
+                stringResource(R.string.reader_bilingual_legend),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+
+        // action row: AI summary / highlight / key-points / translate / TTS.
+        // V0.3.1: FlowRow so narrow screens and large fonts wrap instead of clipping controls.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            AssistChip(
+                onClick = { viewModel.generateSummary(false) },
+                label = { Text(if (state.summarizing) stringResource(R.string.reader_summary_generating) else stringResource(R.string.reader_summary_action)) },
+                leadingIcon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.height(16.dp)) },
+            )
+            // V0.3.0 P4: single-color highlight mode
+            AssistChip(
+                onClick = { viewModel.setHighlightMode(!state.highlightMode) },
+                label = {
+                    Text(
+                        if (state.highlightMode) stringResource(R.string.reader_highlight_active)
+                        else if (state.highlights.isNotEmpty()) pluralStringResource(R.plurals.highlight_count, state.highlights.size, state.highlights.size)
+                        else stringResource(R.string.reader_highlight_idle),
+                    )
+                },
+            )
+            // V0.2.3: AI key-points extraction
+            AssistChip(
+                onClick = {
+                    viewModel.generateKeyPoints(force = article.keyPoints != null)
+                },
+                label = {
+                    Text(
+                        if (state.keyPointing) stringResource(R.string.reader_keypoints_generating)
+                        else if (article.keyPoints == null) stringResource(R.string.reader_keypoints_action)
+                        else stringResource(R.string.reader_keypoints_regenerate),
+                    )
+                },
+                leadingIcon = { if (state.keyPointing) CircularProgressIndicator(Modifier.height(14.dp).width(14.dp), strokeWidth = 2.dp) },
+            )
+            if (state.mode != Bilingual.Mode.ORIGINAL && !Bilingual.isMostlyChinese(article.title)) {
+                AssistChip(
+                    onClick = { viewModel.translate(force = false) },
+                    label = {
+                        Text(
+                            when {
+                                state.translating -> stringResource(R.string.reader_translate_running)
+                                article.translatedAt != null -> stringResource(R.string.reader_translate_regenerate)
+                                else -> stringResource(R.string.reader_translate_action)
+                            },
+                        )
+                    },
+                    leadingIcon = { if (state.translating) CircularProgressIndicator(Modifier.height(14.dp).width(14.dp), strokeWidth = 2.dp) },
+                )
+            }
+            // TTS controls
+            when (state.ttsState.state) {
+                TtsManager.State.SPEAKING -> {
+                    IconButton(onClick = { viewModel.ttsPause() }, modifier = Modifier.height(32.dp)) {
+                        Icon(Icons.Filled.Pause, contentDescription = stringResource(R.string.cd_pause), modifier = Modifier.height(18.dp))
+                    }
+                    IconButton(onClick = { viewModel.ttsStop() }, modifier = Modifier.height(32.dp)) {
+                        Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.cd_stop), modifier = Modifier.height(18.dp))
+                    }
+                    IconButton(onClick = { viewModel.ttsJump(1) }, modifier = Modifier.height(32.dp)) {
+                        Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.cd_next_paragraph), modifier = Modifier.height(18.dp))
+                    }
+                }
+                TtsManager.State.PAUSED -> {
+                    IconButton(onClick = { viewModel.ttsPlayOrResume() }, modifier = Modifier.height(32.dp)) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cd_resume), modifier = Modifier.height(18.dp))
+                    }
+                    IconButton(onClick = { viewModel.ttsStop() }, modifier = Modifier.height(32.dp)) {
+                        Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.cd_stop), modifier = Modifier.height(18.dp))
+                    }
+                }
+                else -> {}
+            }
+        }
+        if (state.ttsState.totalParagraphs > 0 && state.ttsState.currentParagraph >= 0 &&
+            (state.ttsState.state == TtsManager.State.SPEAKING || state.ttsState.state == TtsManager.State.PAUSED)
+        ) {
+            Text(
+                stringResource(
+                R.string.reader_tts_progress,
+                state.ttsState.currentParagraph + 1,
+                state.ttsState.totalParagraphs,
+            ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+
+        state.aiError?.let { err ->
+            Spacer(Modifier.height(6.dp))
+            Text(err.asString(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+
+        article.keyPoints?.let { kp ->
+            Spacer(Modifier.height(10.dp))
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(
+                        stringResource(R.string.reader_keypoints_card_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    com.ljt.news.ui.common.MarkdownText(markdown = kp)
+                }
+            }
+        }
+
+        article.aiSummary?.let { summary ->
+            Spacer(Modifier.height(10.dp))
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) {
+                    SelectionContainer {
+                        Text(summary, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // body by mode
+        SelectionContainer {
+            when (state.mode) {
+                Bilingual.Mode.ORIGINAL -> OriginalBody(state)
+                else -> BilingualBlocks(state, viewModel::toggleHighlight)
+            }
+        }
+
+        // explicit "view original" affordance at the end
+        if (article.link.isNotBlank()) {
+            Spacer(Modifier.height(20.dp))
+            val ctx = LocalContext.current
+            TextButton(onClick = {
+                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(article.link))) }
+            }) { Text(stringResource(R.string.reader_view_original)) }
+        }
+        Spacer(Modifier.height(48.dp))
+    }
+}
+
+@Composable
+private fun BilingualBlocks(state: ReaderUiState, onToggleHighlight: (Int) -> Unit) {
+    val blocks = state.blocks
+    if (blocks.isEmpty()) {
+        FallbackText(state.article!!)
+        return
+    }
+    Column {
+        for ((index, block) in blocks.withIndex()) {
+            when (block.kind) {
+                Bilingual.Kind.IMAGE -> AsyncImage(
+                    model = block.original,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                )
+                Bilingual.Kind.HEADING -> {
+                    // V0.2.3: zh primary, original secondary for instant visual distinction
+                    Text(
+                        block.zh ?: block.original,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (block.zh != null && state.mode == Bilingual.Mode.BILINGUAL) {
+                        Text(
+                            block.original,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
+                Bilingual.Kind.PARAGRAPH -> {
+                    val highlighted = state.ttsState.currentParagraph == ttsIndexOf(blocks, index)
+                    val userHighlighted = index in state.highlights
+                    val mainColor =
+                        if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    val highlightBg =
+                        if (userHighlighted) MaterialTheme.colorScheme.tertiaryContainer else androidx.compose.ui.graphics.Color.Transparent
+                    val clickModifier =
+                        if (state.highlightMode) {
+                            Modifier
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable { onToggleHighlight(index) }
+                        } else Modifier
+                    if (state.mode == Bilingual.Mode.BILINGUAL) {
+                        // V0.2.3: zh is the primary reading style; original muted & smaller below
+                        Text(
+                            block.zh ?: block.original,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = mainColor,
+                            modifier = clickModifier.background(highlightBg).padding(vertical = 2.dp),
+                        )
+                        if (block.zh != null) {
+                            Text(
+                                block.original,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    } else {
+                        // ZH_ONLY: prefer translation, fall back to original
+                        Text(
+                            block.zh ?: block.original,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = mainColor,
+                            modifier = clickModifier.background(highlightBg).padding(vertical = 2.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+        }
+    }
+}
+
+private fun ttsIndexOf(blocks: List<Bilingual.Block>, blockIndex: Int): Int =
+    blocks.take(blockIndex + 1).count { it.kind == Bilingual.Kind.PARAGRAPH } - 1
+
+@Composable
+private fun OriginalBody(state: ReaderUiState) {
+    val article = state.article!!
+    if (!article.contentHtml.isNullOrBlank()) {
+        HtmlContent(html = article.contentHtml!!)
+    } else {
+        FallbackText(article)
+    }
+}
+
+@Composable
+private fun FallbackText(article: com.ljt.news.data.db.ArticleEntity) {
+    if (!article.summaryText.isNullOrBlank()) {
+        Text(article.summaryText!!, style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(R.string.reader_summary_only),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        Text(
+            stringResource(R.string.reader_no_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+fun exactTime(epochMillis: Long): String =
+    java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).apply {
+        timeZone = java.util.TimeZone.getDefault()
+    }.format(java.util.Date(epochMillis))
+
+fun domainOf(url: String): String? =
+    Regex("https?://([^/]+)").find(url)?.groupValues?.get(1)
+
+@Composable
+fun HtmlContent(html: String) {
+    AndroidWebView(html)
+}
+
+@Composable
+private fun AndroidWebView(html: String) {
+    androidx.compose.ui.viewinterop.AndroidView(
+        factory = { ctx ->
+            WebView(ctx).apply {
+                settings.javaScriptEnabled = false
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            }
+        },
+        update = { webView ->
+            webView.loadDataWithBaseURL(null, wrapHtml(html), "text/html", "utf-8", null)
+        },
+    )
+}
+
+private fun wrapHtml(html: String): String = """
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{font-family:sans-serif;line-height:1.7;font-size:16px;color:#333;margin:0;padding:0;}
+img{max-width:100%;height:auto;} pre{overflow-x:auto;background:#f5f5f5;padding:8px;}
+</style></head><body>$html</body></html>
+""".trimIndent()
+
+/**
+ * V0.3.6: these labels describe the **Chinese** translation feature, so they must stay
+ * accurate in English too — "Chinese" means the Chinese translation, never "English
+ * translation" (任务书 §25).
+ */
+@Composable
+private fun Bilingual.Mode.label(): String = stringResource(
+    when (this) {
+        Bilingual.Mode.BILINGUAL -> R.string.reader_mode_bilingual
+        Bilingual.Mode.ZH_ONLY -> R.string.reader_mode_chinese
+        Bilingual.Mode.ORIGINAL -> R.string.reader_mode_original
+    },
+)

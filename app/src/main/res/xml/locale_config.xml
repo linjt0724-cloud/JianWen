@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  V0.3.6 — locales the UI is translated into.
+  Declaring this makes Android 13+ (API 33) list JianWen's supported languages on the
+  system "App Language" settings page. Changing the language there takes effect whenever
+  the in-app setting is "Follow system" (任务书 §17).
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+    <locale android:name="zh-CN" />
+</locale-config>

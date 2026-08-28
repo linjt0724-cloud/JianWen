@@ -1,0 +1,47 @@
+<resources>
+    <!-- 中文只有一种复数形式（other）。 -->
+
+    <plurals name="minutes_ago">
+        <item quantity="other">%1$d 分钟前</item>
+    </plurals>
+    <plurals name="hours_ago">
+        <item quantity="other">%1$d 小时前</item>
+    </plurals>
+    <plurals name="days_ago">
+        <item quantity="other">%1$d 天前</item>
+    </plurals>
+
+    <plurals name="article_count">
+        <item quantity="other">%1$d 篇</item>
+    </plurals>
+    <plurals name="source_count">
+        <item quantity="other">%1$d 源</item>
+    </plurals>
+    <plurals name="source_enabled_count">
+        <item quantity="other">%1$d 启用</item>
+    </plurals>
+    <plurals name="outlet_count">
+        <item quantity="other">%1$d 家</item>
+    </plurals>
+    <plurals name="event_count">
+        <item quantity="other">%1$d 个</item>
+    </plurals>
+    <plurals name="item_count">
+        <item quantity="other">%1$d 条</item>
+    </plurals>
+    <plurals name="new_article_count">
+        <item quantity="other">%1$d 条新文章</item>
+    </plurals>
+    <plurals name="more_count">
+        <item quantity="other">还有 %1$d 条</item>
+    </plurals>
+    <plurals name="failure_count">
+        <item quantity="other">失败 %1$d 源</item>
+    </plurals>
+    <plurals name="times_count">
+        <item quantity="other">%1$d 次</item>
+    </plurals>
+    <plurals name="highlight_count">
+        <item quantity="other">高亮 %1$d 处</item>
+    </plurals>
+</resources>

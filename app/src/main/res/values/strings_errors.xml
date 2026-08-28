@@ -1,0 +1,10 @@
+<resources>
+    <!-- V0.3.6 — localized presentation of data-layer failures. The data layer throws
+         language-neutral markers; the UI resolves them here (任务书 §21). -->
+    <string name="error_feed_already_exists">This source is already subscribed.</string>
+    <string name="error_not_a_feed">That address is not a valid RSS/Atom feed.</string>
+    <string name="error_feed_no_articles">A feed was found but it contains no articles.</string>
+    <string name="error_parse_failed">Could not parse that address.</string>
+    <string name="error_hot_list_unavailable">The trending list is temporarily unavailable.</string>
+    <string name="error_hot_list_unknown_source">Unknown trending source.</string>
+</resources>

@@ -1,0 +1,91 @@
+<resources>
+    <!-- V0.3.6 — 其余页面：阅读 / 关注 / 简报 / 事件 / 历史 / 收藏。
+         公共 key 位于 strings_common.xml / plurals.xml，此处不重复定义。 -->
+
+    <!-- ============================ 阅读页 ============================ -->
+    <string name="reader_missing">文章不存在或已被删除</string>
+    <string name="reader_note_title">文章备注</string>
+    <string name="reader_note_placeholder">写下你的个人备注…</string>
+    <!-- %1$s = 来源名，%2$s = 绝对时间，%3$s = 相对时间 -->
+    <string name="reader_meta">%1$s · %2$s · %3$s</string>
+    <string name="reader_bilingual_legend">正常字号为译文 · 灰色小字为原文</string>
+    <string name="reader_summary_action">AI 摘要</string>
+    <string name="reader_summary_generating">摘要生成中…</string>
+    <string name="reader_highlight_idle">高亮</string>
+    <string name="reader_highlight_active">高亮中 · 点段落</string>
+        <string name="reader_keypoints_action">AI 重点</string>
+    <string name="reader_keypoints_generating">提炼中…</string>
+    <string name="reader_keypoints_regenerate">重新提炼</string>
+    <string name="reader_keypoints_card_title">AI 重点提炼</string>
+    <!-- 翻译功能的目标语言永远是中文，文案不能写成「英文翻译」。 -->
+    <string name="reader_translate_action">全文翻译</string>
+    <string name="reader_translate_running">翻译中…</string>
+    <string name="reader_translate_regenerate">重新翻译</string>
+    <string name="reader_tts_progress">正在朗读第 %1$d/%2$d 段</string>
+    <string name="reader_view_original">查看原文 ↗</string>
+    <string name="reader_summary_only">当前来源仅提供摘要</string>
+    <string name="reader_no_body">此源不提供正文，请点击「查看原文」阅读。</string>
+
+    <!-- 阅读模式。"中文" 指中文译文，绝不是英文译文。 -->
+    <string name="reader_mode_bilingual">中英对照</string>
+    <string name="reader_mode_chinese">仅中文</string>
+    <string name="reader_mode_original">原文</string>
+
+    <string name="reader_msg_note_saved">备注已保存</string>
+    <string name="reader_msg_note_cleared">已清除备注</string>
+    <string name="reader_msg_translation_done">翻译完成</string>
+    <string name="reader_msg_nothing_to_read">没有可朗读的内容</string>
+
+    <!-- ============================ 我的关注 ============================ -->
+    <string name="topics_title">我的关注</string>
+    <string name="topics_empty_title">还没有关注主题</string>
+    <string name="topics_empty_hint">点右上角 + 新建，例如：OpenAI / 油价 / CNOOC\n关键词命中 标题 / 中文标题 / 摘要 / 正文。</string>
+    <string name="topics_keywords_label">关键词：%1$s</string>
+    <string name="topics_exclude_label">排除：%1$s</string>
+    <string name="topics_sources_label">来源：%1$s</string>
+
+    <string name="topic_detail_default_title">主题</string>
+    <string name="topic_disabled">该主题已停用</string>
+    <string name="topic_no_match_title">暂无匹配文章</string>
+    <string name="topic_no_match_keywords">关键词：%1$s</string>
+    <string name="topic_no_match_hint">命中关键词，或来自已选来源（按稳定来源 ID，不按来源名或分类）。</string>
+
+    <string name="topic_dialog_new_title">新建关注主题</string>
+    <string name="topic_dialog_edit_title">编辑主题</string>
+    <string name="topic_field_name">主题名（如：OpenAI）</string>
+    <string name="topic_field_keywords">关键词（逗号分隔，多个取并集）</string>
+    <string name="topic_field_excludes">排除词（可选，命中即不匹配）</string>
+    <string name="topic_match_scope">匹配范围：标题 / 中文标题 / 摘要 / 正文；或所选稳定来源 ID。</string>
+    <string name="topic_sources_section">关注来源（可选）</string>
+    <string name="topic_search_sources">搜索来源</string>
+
+    <!-- ============================ 简报 ============================ -->
+    <string name="brief_title_daily">今日简报</string>
+    <string name="brief_title_weekly">7 日简报</string>
+    <string name="brief_tab_today">今日</string>
+    <string name="brief_tab_week">最近 7 天</string>
+    <string name="brief_generate_daily">生成今日简报</string>
+    <string name="brief_regenerate_daily">重新生成今日简报</string>
+    <string name="brief_generate_weekly">生成 7 日简报</string>
+    <string name="brief_regenerate_weekly">重新生成 7 日简报</string>
+    <string name="brief_empty_title_daily">还没有简报</string>
+    <string name="brief_empty_title_weekly">还没有 7 日简报</string>
+    <string name="brief_empty_hint_daily">点击上方按钮，AI 会把今天最重要的新闻整理成一页简报。\n需要先在「设置 → AI」中完成配置。</string>
+    <string name="brief_empty_hint_weekly">点击上方按钮，AI 会重新分析最近 7 天的新闻，生成本周回顾与持续关注。\n需要先在「设置 → AI」中完成配置。</string>
+    <string name="brief_generated_at">%1$s 生成</string>
+    <string name="brief_generated_on">生成于 %1$s</string>
+    <string name="brief_period_daily">今日</string>
+    <string name="brief_period_weekly">7日</string>
+    <string name="brief_share_title">分享简报</string>
+    <string name="brief_share_body">%1$s%2$s简报 (%3$s)\n\n%4$s</string>
+    <string name="brief_msg_ai_fallback">AI 简报失败，已生成规则简报</string>
+
+    <string name="brief_history_title">历史简报</string>
+    <string name="brief_history_empty_title">还没有简报历史</string>
+    <string name="brief_history_empty_hint">生成过今日或 7 日简报后，会在这里留档。</string>
+    <string name="brief_history_missing">记录不存在或已删除</string>
+
+    <!-- ============================ 热点事件 ============================ -->
+
+    <!-- ============================ 历史 / 收藏 ============================ -->
+</resources>

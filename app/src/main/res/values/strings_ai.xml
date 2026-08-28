@@ -1,0 +1,18 @@
+<resources>
+    <!-- V0.3.6 — AI provider presets. Brand names are never translated (任务书 §12);
+         only the descriptive part is localized. -->
+    <string name="ai_preset_zhipu">Zhipu GLM (free tier)</string>
+    <string name="ai_preset_zhipu_note">GLM Flash models are free; direct access from mainland China</string>
+    <string name="ai_preset_deepseek">DeepSeek</string>
+    <string name="ai_preset_deepseek_note">Very low cost, strong Chinese quality</string>
+    <string name="ai_preset_siliconflow">SiliconFlow</string>
+    <string name="ai_preset_siliconflow_note">Small models are free</string>
+    <string name="ai_preset_kimi">Kimi / Moonshot</string>
+    <string name="ai_preset_kimi_note">Long context</string>
+    <string name="ai_preset_qwen">Qwen</string>
+    <string name="ai_preset_qwen_note">Alibaba Cloud Bailian</string>
+    <string name="ai_preset_gemini">Google Gemini</string>
+    <string name="ai_preset_gemini_note">Has a free quota; needs a proxy</string>
+    <string name="ai_preset_openrouter">OpenRouter</string>
+    <string name="ai_preset_openrouter_note">Models with the :free suffix are free; needs a proxy</string>
+</resources>

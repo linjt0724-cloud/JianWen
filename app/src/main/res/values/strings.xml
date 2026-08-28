@@ -1,0 +1,8 @@
+<resources>
+    <!-- Brand name. Not translated: "简闻" in Chinese, "JianWen" elsewhere. -->
+    <string name="app_name">JianWen</string>
+
+    <!-- Notification channels (created once; safe to re-create with the current locale). -->
+    <string name="notif_channel_general">News updates</string>
+    <string name="notif_channel_important">Important news</string>
+</resources>

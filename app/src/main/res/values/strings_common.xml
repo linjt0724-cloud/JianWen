@@ -1,0 +1,87 @@
+<resources>
+    <!-- ============================ Generic actions ============================ -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_save">Save</string>
+    <string name="action_add">Add</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_view">View</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_clear">Clear</string>
+
+    <!-- ============================ Bottom navigation ============================ -->
+    <string name="nav_home">Home</string>
+    <string name="nav_subs">Subscriptions</string>
+    <string name="nav_topics">Topics</string>
+    <string name="nav_mine">Mine</string>
+    <string name="nav_brief">Brief</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_history">History</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_favorites">Favorites</string>
+
+    <!-- ============================ Content description ============================ -->
+    <string name="cd_search">Search</string>
+    <string name="cd_history">History</string>
+    <string name="cd_refresh">Refresh</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_read_later">Read later</string>
+    <string name="cd_note">Note</string>
+    <string name="cd_favorite">Favorite</string>
+    <string name="cd_open_original">Open original</string>
+    <string name="cd_add_rss">Add RSS</string>
+    <string name="cd_import_opml">Import OPML</string>
+    <string name="cd_export_opml">Export OPML</string>
+    <string name="cd_new_topic">New topic</string>
+    <string name="cd_brief_history">Brief history</string>
+    <string name="cd_export_share">Export / share</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_stop">Stop</string>
+    <string name="cd_next_paragraph">Next paragraph</string>
+    <string name="cd_resume">Resume</string>
+
+    <!-- ============================ Categories (display only) ============================
+         These are *labels* for the stable internal IDs all/hot/ai/tech/world/finance/
+         energy/sports/zh/other. The IDs themselves are never translated or changed. -->
+    <string name="category_all">All</string>
+    <string name="category_hot">Trending</string>
+    <string name="category_ai">AI</string>
+    <string name="category_tech">Tech</string>
+    <string name="category_world">World</string>
+    <string name="category_finance">Finance</string>
+    <string name="category_energy">Energy</string>
+    <string name="category_sports">Sports</string>
+    <string name="category_zh">Chinese</string>
+    <string name="category_other">Other</string>
+
+    <!-- ============================ Time ============================ -->
+    <string name="time_unknown">Unknown time</string>
+    <string name="time_just_now">Just now</string>
+
+    <!-- ============================ AI errors ============================
+         Business classification is unchanged; only the presentation is localized. -->
+    <string name="error_ai_auth">Invalid API key. Please check it and try again.</string>
+    <string name="error_ai_permission">This API key is not allowed to use that model.</string>
+    <string name="error_ai_model_not_found">The model name or API address is incorrect.</string>
+    <string name="error_ai_rate_limit">Too many requests. The service is rate limiting — try again later.</string>
+    <string name="error_ai_network_offline">Network is unavailable.</string>
+    <string name="error_ai_timeout">The AI service timed out. Please try again later.</string>
+    <string name="error_ai_connection_interrupted">The AI connection dropped and could not be recovered automatically.</string>
+    <string name="error_ai_server_error">The AI service is temporarily unavailable (server error). Please try again later.</string>
+    <string name="error_ai_invalid_response">The AI returned empty or unreadable content. Please try again.</string>
+    <string name="error_ai_unknown">The AI service call failed. Please try again later.</string>
+
+    <string name="error_ai_not_configured">Please configure your API key in Settings → AI first.</string>
+    <string name="error_generic">Something went wrong.</string>
+
+    <!-- ============================ Storage ============================ -->
+    <string name="storage_retention_all">Keep all</string>
+    <string name="storage_retention_days">Last %1$d days</string>
+
+    <!-- ============================ Notifications ============================ -->
+    <string name="notif_new_articles_title">%1$s · %2$s</string>
+    <string name="notif_summary_title">News updated</string>
+    <string name="notif_summary_text">%1$s total</string>
+</resources>

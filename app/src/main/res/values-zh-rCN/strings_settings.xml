@@ -1,0 +1,158 @@
+<resources>
+    <!-- V0.3.6 — 设置页 + 订阅管理页（简体中文）。
+         仅本地化展示文案：分类 ID、feedId、DataStore key、刷新间隔取值、阅读主题取值
+         （system/light/dark）都是持久化业务值，保持不变。
+         公共 key 位于 strings_common.xml / strings_errors.xml / strings_language.xml /
+         strings_ai.xml / plurals.xml，此处不重复定义。 -->
+
+    <!-- ============================ 分区标题 ============================ -->
+    <string name="settings_section_refresh">刷新</string>
+    <string name="settings_section_feeds">新闻源</string>
+    <string name="settings_section_brief">简报</string>
+    <string name="settings_section_notifications">通知</string>
+    <string name="settings_section_ai">AI</string>
+    <string name="settings_section_block">内容屏蔽</string>
+    <string name="settings_section_reading">阅读</string>
+    <string name="settings_section_home_categories">首页分类</string>
+    <string name="settings_section_category_order">分类顺序</string>
+    <string name="settings_section_data">数据</string>
+    <string name="settings_section_storage">存储</string>
+    <string name="settings_section_about">关于</string>
+
+    <!-- ============================ 刷新 ============================ -->
+    <string name="settings_refresh_frequency">后台刷新频率</string>
+    <string name="settings_refresh_manual">手动</string>
+    <string name="settings_refresh_minutes">%1$d 分钟</string>
+    <string name="settings_refresh_hours">%1$d 小时</string>
+    <string name="settings_auto_refresh_on_open">打开 App 时自动刷新</string>
+
+    <!-- ============================ 新闻源健康状态 ============================ -->
+    <string name="settings_feeds_hint">订阅管理在「订阅」页；这里查看各源最近刷新状态。</string>
+    <string name="settings_feeds_empty">暂无启用源</string>
+    <string name="settings_feed_never_updated">未更新</string>
+    <string name="settings_feed_status_ok">✓ %1$s</string>
+    <string name="settings_feed_status_failed">✗ 失败 %1$s</string>
+    <string name="settings_feed_status_idle">· %1$s</string>
+
+    <!-- ============================ 简报 ============================ -->
+    <string name="settings_brief_hint">简报生成在「简报」页；AI 不可用自动回退规则简报。</string>
+
+    <!-- ============================ 通知 ============================ -->
+    <string name="settings_notifications_enable">启用通知</string>
+    <string name="settings_notifications_permission_missing">未授予通知权限，点此授权</string>
+    <string name="settings_notifications_open_system">去系统设置开启通知</string>
+    <string name="settings_notifications_categories">分类通知</string>
+    <string name="settings_keywords_title">关键词关注（命中会提高通知优先级）</string>
+    <string name="settings_keywords_placeholder">如 OpenAI、Oil price…</string>
+
+    <!-- ============================ 内容屏蔽 ============================ -->
+    <string name="settings_block_keywords_title">屏蔽关键词（匹配到标题/摘要即隐藏）</string>
+    <string name="settings_block_keywords_placeholder">如：娱乐八卦、某明星…</string>
+    <string name="settings_hidden_sources_title">隐藏来源（保留订阅，仅从首页隐藏）</string>
+    <string name="settings_hidden_sources_empty">暂无隐藏来源</string>
+    <string name="settings_hidden_sources_unhide">取消隐藏</string>
+    <string name="settings_hidden_sources_tip">隐藏来源：订阅管理 → 编辑该源 → 打开「从首页隐藏」。</string>
+
+    <!-- ============================ AI 服务商 ============================ -->
+    <string name="settings_ai_active">当前使用：%1$s · %2$s</string>
+    <string name="settings_ai_active_none">当前使用：未配置</string>
+    <string name="settings_ai_saved_providers">已保存的服务商（点按钮切换）</string>
+    <string name="settings_ai_add_provider">+ 添加服务商</string>
+    <string name="settings_ai_recommend">推荐：智谱 GLM Flash 永久免费、国内直连；可保存多个服务商随时切换。</string>
+    <string name="settings_ai_field_name">名称</string>
+    <!-- 用户留空名称字段时自动生成的默认名称。 -->
+    <string name="settings_ai_default_name">自定义服务商</string>
+    <string name="settings_ai_field_base_url">Base URL</string>
+    <string name="settings_ai_field_api_key">API Key</string>
+    <string name="settings_ai_field_api_key_saved">API Key（已保存，留空则不修改）</string>
+    <string name="settings_ai_field_model">Model</string>
+    <string name="settings_ai_save_and_enable">保存并启用</string>
+    <string name="settings_ai_testing">测试中…</string>
+    <string name="settings_ai_test_connection">Test Connection</string>
+
+    <!-- ============================ 阅读 ============================ -->
+    <string name="settings_reading_font_size">字体大小</string>
+    <string name="settings_reading_font_small">小</string>
+    <string name="settings_reading_font_medium">中</string>
+    <string name="settings_reading_font_large">大</string>
+    <string name="settings_reading_theme">阅读主题（仅阅读页）</string>
+    <string name="settings_reading_theme_system">跟随系统</string>
+    <string name="settings_reading_theme_light">浅色</string>
+    <string name="settings_reading_theme_dark">深色</string>
+
+    <!-- ============================ 首页分类 ============================ -->
+    <string name="settings_home_categories_hint">管理首页显示分类</string>
+    <string name="settings_category_order_hint">调整首页分类 Tab 的显示顺序</string>
+
+    <!-- ============================ 数据 / OPML ============================ -->
+    <string name="settings_data_opml_hint">OPML 导入/导出在「订阅」页右上角。</string>
+
+    <!-- ============================ 存储 ============================ -->
+    <string name="settings_storage_db">数据库：%1$s · 文章 %2$s（收藏 %3$s受保护）</string>
+    <string name="settings_storage_cache">翻译缓存：%1$s · AI 摘要：%2$s · 图片缓存：%3$s</string>
+    <string name="settings_storage_retention">数据保留</string>
+    <string name="settings_storage_clear_image_cache">清除图片缓存</string>
+    <string name="settings_storage_retention_note">只清理非收藏旧文章</string>
+
+    <!-- ============================ 关于 ============================ -->
+    <string name="settings_about_reliability_title">后台刷新可靠性</string>
+    <string name="settings_about_reliability_body">建议在系统设置中把本应用设为「不优化电池」；国产 ROM 请允许自启动并锁定后台。即使后台受限，打开 App 也会自动刷新。</string>
+    <string name="settings_about_battery">电池优化设置</string>
+    <!-- %1$s = 应用名（本地化品牌名），%2$s = 版本标识 -->
+    <string name="settings_about_version">%1$s v%2$s · 数据仅保存在本机</string>
+
+    <!-- ============================ 设置页 Snackbar ============================ -->
+    <string name="settings_msg_category_order_updated">分类顺序已更新</string>
+    <string name="settings_msg_retention_cleaned">已清理 %1$d 篇旧文章（收藏不受影响）</string>
+    <string name="settings_msg_retention_all">已设置为全部保留</string>
+    <string name="settings_msg_image_cache_cleared">图片缓存已清除</string>
+    <string name="settings_msg_notification_permission">请在系统弹窗或系统设置中授予通知权限</string>
+    <string name="settings_msg_provider_switched">已切换到 %1$s</string>
+    <string name="settings_msg_provider_fields_required">Base URL 和 Model 不能为空</string>
+    <string name="settings_msg_provider_saved">已保存并启用「%1$s」</string>
+    <string name="settings_msg_provider_deleted">已删除该服务商配置</string>
+    <string name="settings_msg_test_fields_required">请先填写 Base URL 和 Model</string>
+    <string name="settings_msg_test_ok">✓ 连接成功</string>
+
+    <!-- ============================ 订阅管理页 ============================ -->
+    <string name="subs_title">订阅管理</string>
+    <string name="subs_empty_title">还没有订阅源</string>
+    <string name="subs_empty_hint">点击右上角 + 添加 RSS 地址</string>
+    <string name="subs_filter_all">全部 (%1$d)</string>
+    <string name="subs_filter_enabled">已启用 (%1$d)</string>
+    <string name="subs_search_results">搜索结果</string>
+    <!-- %1$s = 源数量（复数），%2$s = 启用数量（复数） -->
+    <string name="subs_group_summary">%1$s · %2$s</string>
+    <string name="subs_badge_builtin">内置</string>
+    <string name="subs_badge_custom">自定义</string>
+    <string name="subs_status_unavailable_warn">⚠ 暂时不可用</string>
+    <string name="subs_status_unavailable">暂时不可用</string>
+    <string name="subs_status_stale">长时间未更新</string>
+    <string name="subs_status_pending_first">待首次更新</string>
+    <string name="subs_status_ok">正常</string>
+    <string name="subs_notify_badge_important">🔔 仅重要</string>
+    <string name="subs_notify_badge_all">🔔 全部</string>
+    <string name="subs_add_title">添加 RSS 订阅</string>
+    <string name="subs_add_url_label">RSS / Atom / RSSHub 地址</string>
+    <string name="subs_add_preview">获取预览</string>
+    <string name="subs_category_label">分类</string>
+    <string name="subs_edit_title">编辑订阅源</string>
+    <string name="subs_field_name">名称</string>
+    <string name="subs_notify_mode_title">通知方式</string>
+    <string name="subs_notify_mode_all">全部通知</string>
+    <string name="subs_notify_mode_important">仅重要</string>
+    <string name="subs_notify_mode_silent">静默</string>
+    <string name="subs_hide_from_home">从首页隐藏</string>
+    <string name="subs_feed_url">Feed URL：%1$s</string>
+
+    <!-- ============================ 订阅管理页 Snackbar ============================ -->
+    <string name="subs_preview_ok">✓ %1$s（%2$d 篇文章）</string>
+    <string name="subs_msg_added">已添加：%1$s</string>
+    <string name="subs_msg_enabled_updating">已启用「%1$s」，正在首次更新…</string>
+    <string name="subs_msg_update_done">「%1$s」更新完成，新增 %2$d 篇</string>
+    <string name="subs_msg_update_failed_network">「%1$s」更新失败，请检查网络</string>
+    <string name="subs_msg_update_failed">「%1$s」更新失败</string>
+    <string name="subs_msg_opml_empty">OPML 中没有找到订阅源</string>
+    <string name="subs_msg_opml_imported">已导入 %1$d 个订阅源</string>
+    <string name="subs_msg_opml_exported">已导出 %1$d 个订阅源</string>
+</resources>

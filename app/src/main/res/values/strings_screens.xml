@@ -1,0 +1,91 @@
+<resources>
+    <!-- V0.3.6 — remaining screens: Reader / Topics / Brief / Events / History / Saved.
+         Shared keys live in strings_common.xml / plurals.xml and are not repeated here. -->
+
+    <!-- ============================ Reader ============================ -->
+    <string name="reader_missing">This article no longer exists or has been deleted.</string>
+    <string name="reader_note_title">Article note</string>
+    <string name="reader_note_placeholder">Write your private note…</string>
+    <!-- %1$s = source name, %2$s = exact time, %3$s = relative time -->
+    <string name="reader_meta">%1$s · %2$s · %3$s</string>
+    <string name="reader_bilingual_legend">Normal size is the translation · small grey text is the original.</string>
+    <string name="reader_summary_action">AI summary</string>
+    <string name="reader_summary_generating">Summarizing…</string>
+    <string name="reader_highlight_idle">Highlight</string>
+    <string name="reader_highlight_active">Highlighting · tap a paragraph</string>
+        <string name="reader_keypoints_action">AI key points</string>
+    <string name="reader_keypoints_generating">Extracting…</string>
+    <string name="reader_keypoints_regenerate">Re-extract</string>
+    <string name="reader_keypoints_card_title">AI key points</string>
+    <!-- Translation always targets Chinese — the label must never say "English translation". -->
+    <string name="reader_translate_action">Translate to Chinese</string>
+    <string name="reader_translate_running">Translating…</string>
+    <string name="reader_translate_regenerate">Re-translate</string>
+    <string name="reader_tts_progress">Reading paragraph %1$d of %2$d</string>
+    <string name="reader_view_original">View original ↗</string>
+    <string name="reader_summary_only">This source only provides a summary.</string>
+    <string name="reader_no_body">This source provides no body text — tap “View original” to read it.</string>
+
+    <!-- Reading modes. "Chinese" = the Chinese translation, never the original. -->
+    <string name="reader_mode_bilingual">Bilingual</string>
+    <string name="reader_mode_chinese">Chinese</string>
+    <string name="reader_mode_original">Original</string>
+
+    <string name="reader_msg_note_saved">Note saved</string>
+    <string name="reader_msg_note_cleared">Note cleared</string>
+    <string name="reader_msg_translation_done">Translation finished</string>
+    <string name="reader_msg_nothing_to_read">Nothing to read aloud</string>
+
+    <!-- ============================ Topics ============================ -->
+    <string name="topics_title">My topics</string>
+    <string name="topics_empty_title">No topics yet</string>
+    <string name="topics_empty_hint">Tap + in the top right to create one, e.g. OpenAI, oil price, CNOOC.\nKeywords match title / Chinese title / summary / body.</string>
+    <string name="topics_keywords_label">Keywords: %1$s</string>
+    <string name="topics_exclude_label">Excluded: %1$s</string>
+    <string name="topics_sources_label">Sources: %1$s</string>
+
+    <string name="topic_detail_default_title">Topic</string>
+    <string name="topic_disabled">This topic is disabled</string>
+    <string name="topic_no_match_title">No matching articles</string>
+    <string name="topic_no_match_keywords">Keywords: %1$s</string>
+    <string name="topic_no_match_hint">Matches a keyword, or comes from a selected source (by stable source ID — never by source name or category).</string>
+
+    <string name="topic_dialog_new_title">New topic</string>
+    <string name="topic_dialog_edit_title">Edit topic</string>
+    <string name="topic_field_name">Topic name (e.g. OpenAI)</string>
+    <string name="topic_field_keywords">Keywords (comma separated, OR-ed)</string>
+    <string name="topic_field_excludes">Excluded words (optional, veto on match)</string>
+    <string name="topic_match_scope">Matches: title / Chinese title / summary / body; or a selected stable source ID.</string>
+    <string name="topic_sources_section">Follow sources (optional)</string>
+    <string name="topic_search_sources">Search sources</string>
+
+    <!-- ============================ Brief ============================ -->
+    <string name="brief_title_daily">Today’s brief</string>
+    <string name="brief_title_weekly">7-day brief</string>
+    <string name="brief_tab_today">Today</string>
+    <string name="brief_tab_week">Last 7 days</string>
+    <string name="brief_generate_daily">Generate today’s brief</string>
+    <string name="brief_regenerate_daily">Regenerate today’s brief</string>
+    <string name="brief_generate_weekly">Generate 7-day brief</string>
+    <string name="brief_regenerate_weekly">Regenerate 7-day brief</string>
+    <string name="brief_empty_title_daily">No brief yet</string>
+    <string name="brief_empty_title_weekly">No 7-day brief yet</string>
+    <string name="brief_empty_hint_daily">Tap the button above and the AI will turn today’s most important news into a one-page brief.\nYou need to configure Settings → AI first.</string>
+    <string name="brief_empty_hint_weekly">Tap the button above and the AI will re-analyse the last 7 days into a weekly review.\nYou need to configure Settings → AI first.</string>
+    <string name="brief_generated_at">Generated %1$s</string>
+    <string name="brief_generated_on">Generated on %1$s</string>
+    <string name="brief_period_daily">Today</string>
+    <string name="brief_period_weekly">7 days</string>
+    <string name="brief_share_title">Share brief</string>
+    <string name="brief_share_body">%1$s %2$s brief (%3$s)\n\n%4$s</string>
+    <string name="brief_msg_ai_fallback">AI brief failed — a rule-based brief was generated instead.</string>
+
+    <string name="brief_history_title">Brief history</string>
+    <string name="brief_history_empty_title">No brief history yet</string>
+    <string name="brief_history_empty_hint">Every today / 7-day brief you generate is archived here.</string>
+    <string name="brief_history_missing">This record no longer exists or was deleted.</string>
+
+    <!-- ============================ Events ============================ -->
+
+    <!-- ============================ History / Saved ============================ -->
+</resources>

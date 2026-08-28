@@ -1,0 +1,84 @@
+<resources>
+    <!-- ============================ Home ============================ -->
+    <string name="home_mode_title">Content mode</string>
+    <string name="home_mode_curated">Today\'s picks</string>
+    <string name="home_mode_all">All news</string>
+    <string name="home_filter_title">Filter</string>
+    <string name="home_filter_important_only">Important only</string>
+
+    <!-- Refresh Snackbar: %1$s = source_count plural, %2$s = home_refresh_all_ok or failure_count plural -->
+    <string name="home_refresh_ok">Update complete: %1$s OK · %2$s</string>
+    <string name="home_refresh_all_ok">all succeeded</string>
+
+    <string name="home_clusters_title">Trending events</string>
+
+    <string name="home_hot_weibo_header">Weibo Trending · Top %1$d</string>
+    <string name="home_hot_zhihu_header">Zhihu Hot List · Top %1$d</string>
+    <string name="home_hot_empty_title">Trending lists are not updated yet</string>
+    <string name="home_hot_empty_hint">Try the refresh button in the top-right corner</string>
+    <!-- Heat values: Chinese shortens to 万 above 10,000; English keeps a plain decimal. -->
+    <string name="home_heat_wan">%1$sK</string>
+    <string name="home_heat_plain">%1$s</string>
+
+    <string name="home_badge_important">🔥 Important</string>
+
+    <!-- ============================ Home: empty states ============================ -->
+    <string name="home_empty_refreshing">Updating subscriptions…</string>
+    <string name="home_empty_refresh_failed_title">Update failed</string>
+    <string name="home_empty_refresh_failed_body">%1$s failed to update. Check your connection and try again.</string>
+    <string name="home_empty_no_news_title">No news yet</string>
+    <string name="home_empty_no_sub_body">You have no subscriptions yet. Add some on the Subscriptions page.</string>
+    <string name="home_empty_no_sub_action">Go to subscriptions</string>
+    <string name="home_empty_important_title">No important news under the current filter</string>
+    <string name="home_empty_important_body">Other news is still there — it is only hidden by \"Important only\".</string>
+    <string name="home_empty_important_action">Turn off \"Important only\"</string>
+    <string name="home_empty_filtered_title">No news under the current filter</string>
+    <string name="home_empty_filtered_body">Switch category or content mode to see other news.</string>
+    <string name="home_empty_no_content_body">Pull to refresh, or tap refresh in the top-right corner.</string>
+
+    <!-- %1$s = number of subscriptions that failed to update -->
+    <plurals name="home_failed_source_count">
+        <item quantity="one">%1$d subscription</item>
+        <item quantity="other">%1$d subscriptions</item>
+    </plurals>
+
+    <!-- ============================ Onboarding ============================ -->
+    <string name="onboarding_welcome">Welcome to %1$s</string>
+    <string name="onboarding_subtitle">Pick the fields you care about and the news will be right there.</string>
+    <string name="onboarding_pick_title">What do you follow?</string>
+    <string name="onboarding_recommended">Recommended sources (%1$d)</string>
+    <string name="onboarding_finish">Done, go to Home</string>
+
+    <!-- ============================ Mine ============================ -->
+    <string name="mine_section_favorites">Favorites</string>
+    <string name="mine_section_read_later">Read later</string>
+    <string name="mine_section_history">History</string>
+    <string name="mine_section_noted">With notes</string>
+    <string name="mine_empty_favorites">No favorite articles yet</string>
+    <string name="mine_empty_read_later">Read later is empty\nTap the bookmark icon on the reader page to add an article</string>
+    <string name="mine_empty_noted">No articles with notes yet</string>
+
+    <!-- ============================ History ============================ -->
+    <string name="history_empty_title">No reading history yet</string>
+    <string name="history_empty_body">News you have opened will show up here</string>
+
+    <!-- ============================ Search ============================ -->
+    <string name="search_placeholder">Search title / translation / source / summary / body</string>
+    <string name="search_hint_empty_query">Enter a keyword to search the news already fetched on this device</string>
+    <string name="search_hint_no_result">No matching news</string>
+
+    <!-- ============================ Favorites ============================ -->
+    <string name="saved_empty_title">No favorites yet</string>
+    <string name="saved_empty_body">Tap the favorite icon in the top-right corner while reading</string>
+
+    <!-- ============================ Event ============================ -->
+    <string name="event_title">Event</string>
+    <string name="event_missing">This event no longer exists or has expired</string>
+    <!-- %1$s = outlet_count plural, %2$s = article_count plural -->
+    <string name="event_source_stats">%1$s covering it · %2$s</string>
+    <string name="event_sources_label">Sources: %1$s</string>
+    <string name="event_review_action">AI event summary</string>
+    <string name="event_review_generating">Generating summary…</string>
+    <string name="event_review_section_title">Shared facts / differences / unconfirmed</string>
+    <string name="event_related_title">Related coverage</string>
+</resources>

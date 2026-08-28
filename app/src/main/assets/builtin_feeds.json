@@ -1,0 +1,706 @@
+{
+  "catalogVersion": 3,
+  "feeds": [
+    {
+      "id": "openai-news",
+      "name": "OpenAI News",
+      "category": "ai",
+      "language": "en",
+      "feedUrl": "https://openai.com/news/rss.xml",
+      "websiteUrl": "https://openai.com/news",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "google-research",
+      "name": "Google Research Blog",
+      "category": "ai",
+      "language": "en",
+      "feedUrl": "https://research.google/blog/rss/",
+      "websiteUrl": "https://research.google/blog/",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "deepmind-blog",
+      "name": "Google DeepMind Blog",
+      "category": "ai",
+      "language": "en",
+      "feedUrl": "https://deepmind.google/blog/rss.xml",
+      "websiteUrl": "https://deepmind.google/blog",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "huggingface-blog",
+      "name": "Hugging Face Blog",
+      "category": "ai",
+      "language": "en",
+      "feedUrl": "https://huggingface.co/blog/feed.xml",
+      "websiteUrl": "https://huggingface.co/blog",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "mittr-ai",
+      "name": "MIT Technology Review · AI",
+      "category": "ai",
+      "language": "en",
+      "feedUrl": "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+      "websiteUrl": "https://www.technologyreview.com/topic/artificial-intelligence",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "venturebeat-ai",
+      "name": "VentureBeat AI",
+      "category": "ai",
+      "language": "en",
+      "feedUrl": "https://venturebeat.com/category/ai/feed/",
+      "websiteUrl": "https://venturebeat.com/category/ai/",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "marktechpost",
+      "name": "MarkTechPost",
+      "category": "ai",
+      "language": "en",
+      "feedUrl": "https://www.marktechpost.com/feed/",
+      "websiteUrl": "https://www.marktechpost.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "the-decoder",
+      "name": "The Decoder",
+      "category": "ai",
+      "language": "en",
+      "feedUrl": "https://the-decoder.com/feed/",
+      "websiteUrl": "https://the-decoder.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "the-verge",
+      "name": "The Verge",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://www.theverge.com/rss/index.xml",
+      "websiteUrl": "https://www.theverge.com",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "ars-technica",
+      "name": "Ars Technica",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://feeds.arstechnica.com/arstechnica/index",
+      "websiteUrl": "https://arstechnica.com",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "techcrunch",
+      "name": "TechCrunch",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://techcrunch.com/feed/",
+      "websiteUrl": "https://techcrunch.com",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "engadget",
+      "name": "Engadget",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://www.engadget.com/rss.xml",
+      "websiteUrl": "https://www.engadget.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "hacker-news",
+      "name": "Hacker News",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://hnrss.org/frontpage",
+      "websiteUrl": "https://news.ycombinator.com",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "github-blog",
+      "name": "GitHub Blog",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://github.blog/feed/",
+      "websiteUrl": "https://github.blog",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "android-devs",
+      "name": "Android Developers Blog",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://android-developers.blogspot.com/atom.xml",
+      "websiteUrl": "https://android-developers.googleblog.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "9to5google",
+      "name": "9to5Google",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://9to5google.com/feed/",
+      "websiteUrl": "https://9to5google.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "9to5mac",
+      "name": "9to5Mac",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://9to5mac.com/feed/",
+      "websiteUrl": "https://9to5mac.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "xda",
+      "name": "XDA Developers",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://www.xda-developers.com/feed/",
+      "websiteUrl": "https://www.xda-developers.com",
+      "defaultEnabled": false,
+      "recommended": false
+    },
+    {
+      "id": "samsung-newsroom",
+      "name": "Samsung Newsroom",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://news.samsung.com/global/feed",
+      "websiteUrl": "https://news.samsung.com/global",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "wired",
+      "name": "WIRED",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://www.wired.com/feed/rss",
+      "websiteUrl": "https://www.wired.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "ieee-spectrum",
+      "name": "IEEE Spectrum",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://spectrum.ieee.org/feeds/topic/computing.rss",
+      "websiteUrl": "https://spectrum.ieee.org",
+      "defaultEnabled": false,
+      "recommended": false
+    },
+    {
+      "id": "bbc-world",
+      "name": "BBC News · World",
+      "category": "world",
+      "language": "en",
+      "feedUrl": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "websiteUrl": "https://www.bbc.com/news/world",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "aljazeera",
+      "name": "Al Jazeera",
+      "category": "world",
+      "language": "en",
+      "feedUrl": "https://www.aljazeera.com/xml/rss/all.xml",
+      "websiteUrl": "https://www.aljazeera.com",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "npr-world",
+      "name": "NPR · World",
+      "category": "world",
+      "language": "en",
+      "feedUrl": "https://feeds.npr.org/1004/rss.xml",
+      "websiteUrl": "https://www.npr.org/sections/world",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "guardian-world",
+      "name": "The Guardian · World",
+      "category": "world",
+      "language": "en",
+      "feedUrl": "https://www.theguardian.com/world/rss",
+      "websiteUrl": "https://www.theguardian.com/world",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "dw-world",
+      "name": "DW · World",
+      "category": "world",
+      "language": "en",
+      "feedUrl": "https://rss.dw.com/rdf/rss-en-world",
+      "websiteUrl": "https://www.dw.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "france24",
+      "name": "France 24",
+      "category": "world",
+      "language": "en",
+      "feedUrl": "https://www.france24.com/en/rss",
+      "websiteUrl": "https://www.france24.com/en",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "un-news",
+      "name": "UN News",
+      "category": "world",
+      "language": "en",
+      "feedUrl": "https://news.un.org/feed/subscribe/en/news/all/rss.xml",
+      "websiteUrl": "https://news.un.org",
+      "defaultEnabled": false,
+      "recommended": false
+    },
+    {
+      "id": "nyt-world",
+      "name": "NYT · World",
+      "category": "world",
+      "language": "en",
+      "feedUrl": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+      "websiteUrl": "https://www.nytimes.com/section/world",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "cna",
+      "name": "CNA",
+      "category": "world",
+      "language": "en",
+      "feedUrl": "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml",
+      "websiteUrl": "https://www.channelnewsasia.com",
+      "defaultEnabled": false,
+      "recommended": false
+    },
+    {
+      "id": "cnbc-business",
+      "name": "CNBC · Business",
+      "category": "finance",
+      "language": "en",
+      "feedUrl": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10001147",
+      "websiteUrl": "https://www.cnbc.com/business",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "marketwatch",
+      "name": "MarketWatch Top Stories",
+      "category": "finance",
+      "language": "en",
+      "feedUrl": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+      "websiteUrl": "https://www.marketwatch.com",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "yahoo-finance",
+      "name": "Yahoo Finance",
+      "category": "finance",
+      "language": "en",
+      "feedUrl": "https://finance.yahoo.com/news/rssindex",
+      "websiteUrl": "https://finance.yahoo.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "investing-news",
+      "name": "Investing.com News",
+      "category": "finance",
+      "language": "en",
+      "feedUrl": "https://www.investing.com/rss/news.rss",
+      "websiteUrl": "https://www.investing.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "bbc-business",
+      "name": "BBC News · Business",
+      "category": "finance",
+      "language": "en",
+      "feedUrl": "https://feeds.bbci.co.uk/news/business/rss.xml",
+      "websiteUrl": "https://www.bbc.com/news/business",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "guardian-business",
+      "name": "The Guardian · Business",
+      "category": "finance",
+      "language": "en",
+      "feedUrl": "https://www.theguardian.com/business/rss",
+      "websiteUrl": "https://www.theguardian.com/business",
+      "defaultEnabled": false,
+      "recommended": false
+    },
+    {
+      "id": "npr-business",
+      "name": "NPR · Business",
+      "category": "finance",
+      "language": "en",
+      "feedUrl": "https://feeds.npr.org/1006/rss.xml",
+      "websiteUrl": "https://www.npr.org/sections/business",
+      "defaultEnabled": false,
+      "recommended": false
+    },
+    {
+      "id": "oilprice",
+      "name": "OilPrice.com",
+      "category": "energy",
+      "language": "en",
+      "feedUrl": "https://oilprice.com/rss/main",
+      "websiteUrl": "https://oilprice.com",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "offshore-energy",
+      "name": "Offshore Energy",
+      "category": "energy",
+      "language": "en",
+      "feedUrl": "https://www.offshore-energy.biz/feed/",
+      "websiteUrl": "https://www.offshore-energy.biz",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "naturalgasintel",
+      "name": "Natural Gas Intelligence",
+      "category": "energy",
+      "language": "en",
+      "feedUrl": "https://www.naturalgasintel.com/feed/",
+      "websiteUrl": "https://www.naturalgasintel.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "gcaptain",
+      "name": "gCaptain · Maritime & Offshore",
+      "category": "energy",
+      "language": "en",
+      "feedUrl": "https://gcaptain.com/feed/",
+      "websiteUrl": "https://gcaptain.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "eia-tie",
+      "name": "EIA Today in Energy",
+      "category": "energy",
+      "language": "en",
+      "feedUrl": "https://www.eia.gov/rss/todayinenergy.xml",
+      "websiteUrl": "https://www.eia.gov/todayinenergy",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "sspai",
+      "name": "少数派",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://sspai.com/feed",
+      "websiteUrl": "https://sspai.com",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "ruanyifeng",
+      "name": "阮一峰的网络日志",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://www.ruanyifeng.com/blog/atom.xml",
+      "websiteUrl": "https://www.ruanyifeng.com/blog",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "ifanr",
+      "name": "爱范儿",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://www.ifanr.com/feed",
+      "websiteUrl": "https://www.ifanr.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "solidot",
+      "name": "Solidot",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://www.solidot.org/index.rss",
+      "websiteUrl": "https://www.solidot.org",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "ithome",
+      "name": "IT之家",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://www.ithome.com/rss/",
+      "websiteUrl": "https://www.ithome.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "hellenic",
+      "name": "Hellenic Shipping News",
+      "category": "energy",
+      "language": "en",
+      "feedUrl": "https://www.hellenicshippingnews.com/feed/",
+      "websiteUrl": "https://www.hellenicshippingnews.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "qbitai",
+      "name": "量子位",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://www.qbitai.com/feed",
+      "websiteUrl": "https://www.qbitai.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "windows-blog",
+      "name": "Windows Experience Blog",
+      "category": "tech",
+      "language": "en",
+      "feedUrl": "https://blogs.windows.com/windowsexperience/feed/",
+      "websiteUrl": "https://blogs.windows.com",
+      "defaultEnabled": false,
+      "recommended": false
+    },
+    {
+      "id": "tnews365",
+      "name": "竹新社",
+      "category": "world",
+      "language": "zh",
+      "feedUrl": "https://t.me/s/tnews365",
+      "websiteUrl": "https://t.me/tnews365",
+      "defaultEnabled": true,
+      "recommended": true,
+      "sourceType": "TELEGRAM_PUBLIC"
+    },
+    {
+      "id": "geekpark",
+      "name": "极客公园",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://www.geekpark.net/rss",
+      "websiteUrl": "https://www.geekpark.net",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "tmtpost",
+      "name": "钛媒体",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://www.tmtpost.com/feed",
+      "websiteUrl": "https://www.tmtpost.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "bbc-zh",
+      "name": "BBC 中文网",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://feeds.bbci.co.uk/zhongwen/simp/rss.xml",
+      "websiteUrl": "https://www.bbc.com/zhongwen/simp",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "nytimes-zh",
+      "name": "纽约时报中文网",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://cn.nytimes.com/rss/",
+      "websiteUrl": "https://cn.nytimes.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "dw-zh",
+      "name": "DW 中文",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://rss.dw.com/rdf/rss-chi-all",
+      "websiteUrl": "https://www.dw.com/zh",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "bbc-sport",
+      "name": "BBC Sport",
+      "category": "sports",
+      "language": "en",
+      "feedUrl": "https://feeds.bbci.co.uk/sport/rss.xml",
+      "websiteUrl": "https://www.bbc.com/sport",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "skysports",
+      "name": "Sky Sports",
+      "category": "sports",
+      "language": "en",
+      "feedUrl": "https://www.skysports.com/rss/12040",
+      "websiteUrl": "https://www.skysports.com",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "skysports-premier-league",
+      "name": "Sky Sports · 英超",
+      "category": "sports",
+      "language": "en",
+      "feedUrl": "https://www.skysports.com/rss/11095",
+      "websiteUrl": "https://www.skysports.com/premier-league",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "guardian-sport",
+      "name": "The Guardian · Sport",
+      "category": "sports",
+      "language": "en",
+      "feedUrl": "https://www.theguardian.com/sport/rss",
+      "websiteUrl": "https://www.theguardian.com/sport",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "guardian-football",
+      "name": "The Guardian · Football",
+      "category": "sports",
+      "language": "en",
+      "feedUrl": "https://www.theguardian.com/football/rss",
+      "websiteUrl": "https://www.theguardian.com/football",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "yahoo-sports",
+      "name": "Yahoo Sports",
+      "category": "sports",
+      "language": "en",
+      "feedUrl": "https://sports.yahoo.com/rss/",
+      "websiteUrl": "https://sports.yahoo.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "cbs-sports",
+      "name": "CBS Sports",
+      "category": "sports",
+      "language": "en",
+      "feedUrl": "https://www.cbssports.com/rss/headlines/",
+      "websiteUrl": "https://www.cbssports.com",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "sportingnews",
+      "name": "Sporting News",
+      "category": "sports",
+      "language": "en",
+      "feedUrl": "https://www.sportingnews.com/us/rss",
+      "websiteUrl": "https://www.sportingnews.com",
+      "defaultEnabled": false,
+      "recommended": false
+    },
+    {
+      "id": "chinanews-scroll",
+      "name": "中国新闻网 · 要闻",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://www.chinanews.com.cn/rss/scroll-news.xml",
+      "websiteUrl": "https://www.chinanews.com.cn",
+      "defaultEnabled": true,
+      "recommended": true
+    },
+    {
+      "id": "chinanews-world",
+      "name": "中国新闻网 · 国际",
+      "category": "world",
+      "language": "zh",
+      "feedUrl": "https://www.chinanews.com.cn/rss/world.xml",
+      "websiteUrl": "https://www.chinanews.com.cn/world",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "chinanews-finance",
+      "name": "中国新闻网 · 财经",
+      "category": "finance",
+      "language": "zh",
+      "feedUrl": "https://www.chinanews.com.cn/rss/finance.xml",
+      "websiteUrl": "https://www.chinanews.com.cn/finance",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "people-politics",
+      "name": "人民网 · 时政",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "http://www.people.com.cn/rss/politics.xml",
+      "websiteUrl": "http://politics.people.com.cn",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "sina-china-focus",
+      "name": "新浪新闻 · 国内焦点",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://rss.sina.com.cn/news/china/focus15.xml",
+      "websiteUrl": "https://news.sina.com.cn",
+      "defaultEnabled": false,
+      "recommended": true
+    },
+    {
+      "id": "sina-world-focus",
+      "name": "新浪新闻 · 国际焦点",
+      "category": "zh",
+      "language": "zh",
+      "feedUrl": "https://rss.sina.com.cn/news/world/focus15.xml",
+      "websiteUrl": "https://news.sina.com.cn",
+      "defaultEnabled": false,
+      "recommended": true
+    }
+  ]
+}

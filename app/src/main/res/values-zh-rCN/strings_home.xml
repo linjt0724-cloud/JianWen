@@ -1,0 +1,83 @@
+<resources>
+    <!-- ============================ 首页 ============================ -->
+    <string name="home_mode_title">内容模式</string>
+    <string name="home_mode_curated">今日精选</string>
+    <string name="home_mode_all">全部新闻</string>
+    <string name="home_filter_title">筛选</string>
+    <string name="home_filter_important_only">只看重要</string>
+
+    <!-- 刷新 Snackbar：%1$s = source_count 复数，%2$s = home_refresh_all_ok 或 failure_count 复数 -->
+    <string name="home_refresh_ok">更新完成：成功 %1$s · %2$s</string>
+    <string name="home_refresh_all_ok">全部成功</string>
+
+    <string name="home_clusters_title">热点事件</string>
+
+    <string name="home_hot_weibo_header">微博热搜 · Top %1$d</string>
+    <string name="home_hot_zhihu_header">知乎热榜 · Top %1$d</string>
+    <string name="home_hot_empty_title">热搜还没更新</string>
+    <string name="home_hot_empty_hint">点右上角刷新试试</string>
+    <!-- 热度：中文超过 1 万缩写为「万」，英文使用普通十进制。 -->
+    <string name="home_heat_wan">%1$s万</string>
+    <string name="home_heat_plain">%1$s</string>
+
+    <string name="home_badge_important">🔥 重要</string>
+
+    <!-- ============================ 首页：空状态 ============================ -->
+    <string name="home_empty_refreshing">正在更新订阅源…</string>
+    <string name="home_empty_refresh_failed_title">更新失败</string>
+    <string name="home_empty_refresh_failed_body">%1$s全部更新失败，请检查网络后重试。</string>
+    <string name="home_empty_no_news_title">还没有新闻</string>
+    <string name="home_empty_no_sub_body">还没有订阅源，去「订阅」页添加。</string>
+    <string name="home_empty_no_sub_action">去订阅</string>
+    <string name="home_empty_important_title">当前筛选下暂无重要新闻</string>
+    <string name="home_empty_important_body">其他新闻仍然存在，只是被「只看重要」筛掉了。</string>
+    <string name="home_empty_important_action">关闭「只看重要」</string>
+    <string name="home_empty_filtered_title">当前筛选下暂无新闻</string>
+    <string name="home_empty_filtered_body">可以切换分类或内容模式查看其他新闻。</string>
+    <string name="home_empty_no_content_body">下拉或点击右上角刷新试试。</string>
+
+    <!-- %1$s = 更新失败的订阅源数量 -->
+    <plurals name="home_failed_source_count">
+        <item quantity="other">%1$d 个订阅源</item>
+    </plurals>
+
+    <!-- ============================ 引导页 ============================ -->
+    <string name="onboarding_welcome">欢迎来到%1$s</string>
+    <string name="onboarding_subtitle">选择你关注的领域，马上就能看到新闻。</string>
+    <string name="onboarding_pick_title">你关注什么？</string>
+    <string name="onboarding_recommended">推荐订阅源（%1$d）</string>
+    <string name="onboarding_finish">完成，进入首页</string>
+
+    <!-- ============================ 我的 ============================ -->
+    <string name="mine_section_favorites">收藏</string>
+    <string name="mine_section_read_later">稍后阅读</string>
+    <string name="mine_section_history">历史</string>
+    <string name="mine_section_noted">有备注</string>
+    <string name="mine_empty_favorites">还没有收藏的文章</string>
+    <string name="mine_empty_read_later">稍后阅读是空的\n在阅读页点击书签图标即可加入</string>
+    <string name="mine_empty_noted">还没有写备注的文章</string>
+
+    <!-- ============================ 历史浏览 ============================ -->
+    <string name="history_empty_title">还没有阅读记录</string>
+    <string name="history_empty_body">打开过的新闻会出现在这里</string>
+
+    <!-- ============================ 搜索 ============================ -->
+    <string name="search_placeholder">搜索标题 / 译文 / 来源 / 摘要 / 正文</string>
+    <string name="search_hint_empty_query">输入关键词，在本地已抓取的新闻中搜索</string>
+    <string name="search_hint_no_result">没有匹配的新闻</string>
+
+    <!-- ============================ 收藏 ============================ -->
+    <string name="saved_empty_title">还没有收藏</string>
+    <string name="saved_empty_body">阅读文章时点击右上角收藏图标</string>
+
+    <!-- ============================ 事件 ============================ -->
+    <string name="event_title">事件</string>
+    <string name="event_missing">事件不存在或已过期</string>
+    <!-- %1$s = outlet_count 复数，%2$s = article_count 复数 -->
+    <string name="event_source_stats">%1$s媒体报道 · %2$s</string>
+    <string name="event_sources_label">来源：%1$s</string>
+    <string name="event_review_action">AI 事件综述</string>
+    <string name="event_review_generating">综述生成中…</string>
+    <string name="event_review_section_title">共同事实 / 差异 / 未确认信息</string>
+    <string name="event_related_title">相关报道</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <!-- V0.3.6 — 数据层失败的本地化展示。数据层只抛出语言中立的标记，UI 在这里解析（任务书 §21）。 -->
+    <string name="error_feed_already_exists">该订阅源已存在</string>
+    <string name="error_not_a_feed">该地址不是有效的 RSS/Atom Feed</string>
+    <string name="error_feed_no_articles">发现的 Feed 没有文章</string>
+    <string name="error_parse_failed">无法解析该地址</string>
+    <string name="error_hot_list_unavailable">热榜暂时不可用</string>
+    <string name="error_hot_list_unknown_source">未知热榜来源</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <!-- V0.3.6 — 应用界面语言（由 i18n 基础设施层维护）。 -->
+    <string name="settings_section_language">语言</string>
+    <string name="settings_language_hint">选择界面语言。新闻内容、新闻源名称与你创建的关注主题不会被改动。</string>
+
+    <string name="language_system">跟随系统</string>
+    <string name="language_zh_cn">简体中文</string>
+    <string name="language_en">English</string>
+</resources>
