@@ -6,6 +6,10 @@
 
 ---
 
+## Download
+
+Download the latest Android APK from [GitHub Releases](https://github.com/linjt0724-cloud/JianWen/releases/latest).
+
 ## What is JianWen
 
 JianWen (简闻) is an Android news reader that treats your device as the primary

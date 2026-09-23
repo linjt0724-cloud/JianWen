@@ -6,6 +6,10 @@
 
 ---
 
+## 下载
+
+可在 [GitHub Releases](https://github.com/linjt0724-cloud/JianWen/releases/latest) 下载最新版 Android APK。
+
 ## 简闻是什么
 
 简闻（JianWen）是一款 Android 资讯阅读器，把「数据留在本机」作为默认前提。它订阅
