@@ -162,4 +162,11 @@
     <string name="settings_storage_image_unchanged">未释放空间，请等图片加载完再试。</string>
     <string name="settings_storage_image_unavailable">图片缓存不可用。</string>
     <string name="settings_storage_image_error">清理图片缓存失败，请重试。</string>
+    <string name="settings_group_reading">阅读与显示</string>
+    <string name="settings_group_reading_hint">语言、阅读偏好和首页频道</string>
+    <string name="settings_group_sources">刷新与新闻源</string>
+    <string name="settings_group_sources_hint">刷新频率、新闻源、简报和通知</string>
+    <string name="settings_group_ai_hint">服务商、模型与连接设置</string>
+    <string name="settings_group_storage_hint">缓存占用与清理</string>
+    <string name="settings_group_about_hint">版本、电池和后台刷新</string>
 </resources>

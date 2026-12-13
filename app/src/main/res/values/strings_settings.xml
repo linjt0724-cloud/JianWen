@@ -162,4 +162,11 @@
     <string name="settings_storage_image_unchanged">No space freed. Try again after images finish loading.</string>
     <string name="settings_storage_image_unavailable">Image cache is unavailable.</string>
     <string name="settings_storage_image_error">Could not clear the image cache. Try again.</string>
+    <string name="settings_group_reading">Reading &amp; display</string>
+    <string name="settings_group_reading_hint">Language, reading and home channels</string>
+    <string name="settings_group_sources">Refresh &amp; sources</string>
+    <string name="settings_group_sources_hint">Refresh, feeds, brief and notifications</string>
+    <string name="settings_group_ai_hint">Providers, models and connection settings</string>
+    <string name="settings_group_storage_hint">Cache usage and cleanup</string>
+    <string name="settings_group_about_hint">Version, battery and background refresh</string>
 </resources>

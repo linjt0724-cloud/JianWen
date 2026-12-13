@@ -19,6 +19,7 @@ object PageExtractor {
         return try {
             val doc = Jsoup.parse(html, baseUrl)
             doc.select(BAD_TAGS).remove()
+            ReaderTailCleanup.prune(doc)
             extract(doc)
         } catch (_: Exception) {
             null

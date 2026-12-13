@@ -629,8 +629,9 @@ private fun ttsIndexOf(blocks: List<Bilingual.Block>, blockIndex: Int): Int =
 @Composable
 private fun OriginalBody(state: ReaderUiState) {
     val article = state.article!!
-    if (!article.contentHtml.isNullOrBlank()) {
-        HtmlContent(html = article.contentHtml!!)
+    val displayHtml = state.displayHtml ?: article.contentHtml
+    if (!displayHtml.isNullOrBlank()) {
+        HtmlContent(html = displayHtml)
     } else {
         FallbackText(article)
     }

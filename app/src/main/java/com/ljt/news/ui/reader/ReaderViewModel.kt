@@ -9,6 +9,7 @@ import com.ljt.news.ui.common.UiMessage
 import com.ljt.news.ui.common.uiText
 import com.ljt.news.data.db.ArticleEntity
 import com.ljt.news.data.feeds.PageExtractor
+import com.ljt.news.data.feeds.ReaderTailCleanup
 import com.ljt.news.data.ai.AiError
 import com.ljt.news.domain.Bilingual
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -28,6 +29,7 @@ data class ReaderUiState(
     val mode: Bilingual.Mode = Bilingual.Mode.BILINGUAL,
     /** segmented content blocks for bilingual/zh-only rendering */
     val blocks: List<Bilingual.Block> = emptyList(),
+    val displayHtml: String? = null,
     /** V0.3.6: localized message resolved by the Composable layer. */
     val aiError: UiMessage? = null,
     val ttsState: TtsManager.TtsState = TtsManager.TtsState(),
@@ -88,15 +90,23 @@ class ReaderViewModel : ViewModel() {
      */
     private suspend fun rebuildBlocks(article: ArticleEntity?) {
         article ?: return
-        val aligned = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val html = article.contentHtml ?: article.summaryText?.let { "<p>${it}</p>" } ?: ""
-            val blocks = if (html.isBlank()) emptyList() else Bilingual.segment(html)
+        val (aligned, displayHtml) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val source = article.contentHtml
+            val purified = source?.let(ReaderTailCleanup::removeFromFragment)
+            val html = source ?: article.summaryText?.let { "<p>${it}</p>" } ?: ""
+            val original = if (html.isBlank()) emptyList() else Bilingual.segment(html)
+            val cleaned = if (purified != null && purified != source) Bilingual.segment(purified) else original
+            // Highlighter and reading anchors use block positions. Never remove an interior block.
+            val prefixSafe = cleaned.isNotEmpty() && cleaned == original.take(cleaned.size)
+            val blocks = if (prefixSafe) cleaned else original
+            val display = if (prefixSafe) purified else source
             // re-apply cached translation when present (handles legacy + resumable formats)
-            if (!article.translationJson.isNullOrBlank()) {
+            val translated = if (!article.translationJson.isNullOrBlank()) {
                 Bilingual.alignedBlocks(blocks, article.translationJson)
             } else blocks
+            translated to display
         }
-        _state.value = _state.value.copy(blocks = aligned)
+        _state.value = _state.value.copy(blocks = aligned, displayHtml = displayHtml)
     }
 
     /**
