@@ -155,4 +155,11 @@
     <string name="subs_msg_opml_empty">OPML 中没有找到订阅源</string>
     <string name="subs_msg_opml_imported">已导入 %1$d 个订阅源</string>
     <string name="subs_msg_opml_exported">已导出 %1$d 个订阅源</string>
+    <string name="settings_storage_clearing_images">正在清理图片…</string>
+    <string name="settings_storage_image_scope">只清理下载的图片，不动新闻、收藏、订阅、已读记录和 AI 设置。</string>
+    <string name="settings_storage_image_result">实际释放 %1$s · 图片缓存：原 %2$s，现 %3$s</string>
+    <string name="settings_storage_image_empty">没有可清理的图片缓存。</string>
+    <string name="settings_storage_image_unchanged">未释放空间，请等图片加载完再试。</string>
+    <string name="settings_storage_image_unavailable">图片缓存不可用。</string>
+    <string name="settings_storage_image_error">清理图片缓存失败，请重试。</string>
 </resources>

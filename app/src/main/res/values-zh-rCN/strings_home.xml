@@ -36,6 +36,11 @@
     <string name="home_empty_filtered_body">可以切换分类或内容模式查看其他新闻。</string>
     <string name="home_empty_no_content_body">下拉或点击右上角刷新试试。</string>
 
+    <!-- 折叠屏双栏阅读空态 -->
+    <string name="fold_empty_title">从左侧选一篇开始读</string>
+    <string name="fold_empty_body">展开双栏对照，合上单手续读；折叠或切换应用时尽量保留当前位置。</string>
+    <string name="cd_close_reader">关闭正文</string>
+
     <!-- %1$s = 更新失败的订阅源数量 -->
     <plurals name="home_failed_source_count">
         <item quantity="other">%1$d 个订阅源</item>

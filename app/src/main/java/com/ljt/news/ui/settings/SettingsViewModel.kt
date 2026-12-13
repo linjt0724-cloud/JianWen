@@ -17,6 +17,7 @@ import com.ljt.news.data.i18n.AppLanguage
 import com.ljt.news.data.repo.AiConfig
 import com.ljt.news.data.db.KeywordEntity
 import com.ljt.news.data.repo.NewsRepository
+import com.ljt.news.data.repo.StorageManager
 import com.ljt.news.ui.common.UiMessage
 import com.ljt.news.ui.common.uiText
 import com.ljt.news.work.RefreshWorker
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -177,12 +179,25 @@ class SettingsViewModel : ViewModel() {
         refreshStorage()
     }
 
+    private val _clearingImages = MutableStateFlow(false)
+    val clearingImages: StateFlow<Boolean> = _clearingImages.asStateFlow()
+    private val _imageClearResult = MutableStateFlow<StorageManager.ImageCacheClearResult?>(null)
+    val imageClearResult: StateFlow<StorageManager.ImageCacheClearResult?> = _imageClearResult.asStateFlow()
+
     fun clearImageCache() = viewModelScope.launch {
-        NewsGraph.appContext?.let {
-            com.ljt.news.data.repo.StorageManager.clearImageCache(it)
-            _events.emit(uiText(R.string.settings_msg_image_cache_cleared))
+        if (!_clearingImages.compareAndSet(expect = false, update = true)) return@launch
+        _imageClearResult.value = null
+        try {
+            val ctx = NewsGraph.appContext
+            _imageClearResult.value = if (ctx == null) {
+                StorageManager.ImageCacheClearResult(StorageManager.ImageCacheClearStatus.UNAVAILABLE)
+            } else {
+                StorageManager.clearImageCache(ctx)
+            }
+            refreshStorage()
+        } finally {
+            _clearingImages.value = false
         }
-        refreshStorage()
     }
 
     private fun AiConfig.toUi() = AiUiState(baseUrl, model, keyCipher.isNotBlank())

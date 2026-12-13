@@ -5,4 +5,6 @@
     <!-- Notification channels (created once; safe to re-create with the current locale). -->
     <string name="notif_channel_general">News updates</string>
     <string name="notif_channel_important">Important news</string>
+    <string name="editorial_hot_short">Hot</string>
+    <string name="editorial_more_actions">More news actions</string>
 </resources>

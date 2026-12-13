@@ -656,6 +656,8 @@ private fun CategoryOrderSection(viewModel: SettingsViewModel) {
 @Composable
 private fun StorageSection(viewModel: SettingsViewModel) {
     val stats by viewModel.storageStats.collectAsState()
+    val clearingImages by viewModel.clearingImages.collectAsState()
+    val imageClearResult by viewModel.imageClearResult.collectAsState()
     val retention by viewModel.retentionDays.collectAsState()
 
     LaunchedEffect(Unit) { viewModel.refreshStorage() }
@@ -699,7 +701,32 @@ private fun StorageSection(viewModel: SettingsViewModel) {
                     )
                 }
             }
-            OutlinedButton(onClick = { viewModel.clearImageCache() }) { Text(stringResource(R.string.settings_storage_clear_image_cache)) }
+            OutlinedButton(onClick = { viewModel.clearImageCache() }, enabled = !clearingImages) {
+                Text(stringResource(
+                    if (clearingImages) R.string.settings_storage_clearing_images
+                    else R.string.settings_storage_clear_image_cache,
+                ))
+            }
+            Text(
+                stringResource(R.string.settings_storage_image_scope),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            imageClearResult?.let { result ->
+                val message = when (result.status) {
+                    StorageManager.ImageCacheClearStatus.CLEARED -> stringResource(
+                        R.string.settings_storage_image_result,
+                        StorageManager.formatBytes(result.freedBytes),
+                        StorageManager.formatBytes(result.beforeBytes ?: 0L),
+                        StorageManager.formatBytes(result.afterBytes ?: 0L),
+                    )
+                    StorageManager.ImageCacheClearStatus.EMPTY -> stringResource(R.string.settings_storage_image_empty)
+                    StorageManager.ImageCacheClearStatus.NO_SPACE_RELEASED -> stringResource(R.string.settings_storage_image_unchanged)
+                    StorageManager.ImageCacheClearStatus.UNAVAILABLE -> stringResource(R.string.settings_storage_image_unavailable)
+                    StorageManager.ImageCacheClearStatus.FAILED -> stringResource(R.string.settings_storage_image_error)
+                }
+                Text(message, style = MaterialTheme.typography.bodySmall)
+            }
             Text(
                 stringResource(R.string.settings_storage_retention_note),
                 style = MaterialTheme.typography.labelSmall,

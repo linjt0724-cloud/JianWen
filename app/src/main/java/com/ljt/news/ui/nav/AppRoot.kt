@@ -1,5 +1,11 @@
 package com.ljt.news.ui.nav
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -9,24 +15,40 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Summarize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
-import androidx.annotation.StringRes
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ljt.news.NewsGraph
 import com.ljt.news.R
+import com.ljt.news.ui.adaptive.AdaptiveLayoutPolicy
+import com.ljt.news.ui.adaptive.FoldableListDetail
+import com.ljt.news.ui.adaptive.PaneMode
+import com.ljt.news.ui.adaptive.ReaderEmptyPane
+import com.ljt.news.ui.adaptive.ReadingSessionViewModel
+import com.ljt.news.ui.adaptive.rememberReducedMotion
+import com.ljt.news.ui.adaptive.windowFoldState
 import com.ljt.news.ui.brief.BriefHistoryDetailScreen
 import com.ljt.news.ui.brief.BriefHistoryScreen
 import com.ljt.news.ui.brief.BriefScreen
@@ -54,11 +76,24 @@ private val tabs = listOf(
     Tab("settings", R.string.nav_settings, Icons.Filled.Settings),
 )
 
+private val tabRoutes = tabs.map { it.route }.toSet()
+
 @Composable
-fun AppRoot() {
+fun AppRoot(
+    initialArticleId: Long? = null,
+    initialCategory: String? = null,
+    forceReducedMotion: Boolean? = null,
+) {
     val navController = rememberNavController()
     val onboarded by NewsGraph.settingsRepository.onboarded
         .collectAsStateWithLifecycle(initialValue = null)
+    val sessionVm: ReadingSessionViewModel = viewModel()
+    val session by sessionVm.session.collectAsStateWithLifecycle()
+
+    LaunchedEffect(initialCategory, initialArticleId) {
+        if (!initialCategory.isNullOrBlank()) sessionVm.setCategory(initialCategory)
+        if (initialArticleId != null && initialArticleId > 0L) sessionVm.select(initialArticleId)
+    }
 
     when (onboarded) {
         null -> Unit // still loading settings
@@ -66,112 +101,204 @@ fun AppRoot() {
         true -> {
             val backStack by navController.currentBackStackEntryAsState()
             val currentRoute = backStack?.destination?.route
-            Scaffold(
-                bottomBar = {
-                    if (currentRoute in tabs.map { it.route }) {
-                        NavigationBar {
-                            for (tab in tabs) {
-                                NavigationBarItem(
-                                    selected = currentRoute == tab.route,
-                                    onClick = {
-                                        navController.navigate(tab.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    },
-                                    icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
-                                    label = { Text(stringResource(tab.labelRes)) },
-                                )
+            val fold by windowFoldState()
+            val systemReducedMotion = rememberReducedMotion()
+            val reducedMotion = forceReducedMotion ?: systemReducedMotion
+
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val paneMode = AdaptiveLayoutPolicy.mode(maxWidth.value, maxHeight.value)
+                val isTopLevel = currentRoute in tabRoutes
+                val readerCoversSinglePane =
+                    paneMode == PaneMode.SINGLE && currentRoute == "home" && session.selectedArticleId != null
+
+                if (paneMode == PaneMode.LIST_DETAIL) {
+                    Row(Modifier.fillMaxSize()) {
+                        if (isTopLevel) {
+                            NavigationRail(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                            ) {
+                                for (tab in tabs) {
+                                    NavigationRailItem(
+                                        selected = currentRoute == tab.route,
+                                        onClick = { navigateTab(navController, tab.route) },
+                                        icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
+                                        label = { Text(stringResource(tab.labelRes)) },
+                                    )
+                                }
                             }
+                            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            AppNavHost(
+                                navController = navController,
+                                paneMode = paneMode,
+                                reducedMotion = reducedMotion,
+                                fold = fold,
+                                sessionVm = sessionVm,
+                                session = session,
+                            )
                         }
                     }
-                },
-            ) { padding ->
-                NavHost(
-                    navController = navController,
-                    startDestination = "home",
-                    modifier = Modifier.padding(padding),
-                ) {
-                    composable("home") {
-                        HomeScreen(
-                            onOpenArticle = { id -> navController.navigate("reader/$id") },
-                            onOpenSubs = { navController.navigate("subs") },
-                            onOpenHistory = { navController.navigate("history") },
-                            onOpenSearch = { navController.navigate("search") },
-                            onOpenEvent = { id -> navController.navigate("event/$id") },
-                            // V0.3.2 P1: snackbar "查看" jumps to 设置 → 新闻源状态
-                            onOpenSettings = { navController.navigate("settings") },
-                        )
-                    }
-                    composable("subs") {
-                        SubsScreen()
-                    }
-                    composable("topics") {
-                        TopicsScreen(
-                            onOpenTopic = { id -> navController.navigate("topic/$id") },
-                            onOpenArticle = { id -> navController.navigate("reader/$id") },
-                        )
-                    }
-                    composable("topic/{topicId}") { entry ->
-                        val id = entry.arguments?.getString("topicId")?.toLongOrNull() ?: 0L
-                        TopicDetailScreen(
-                            topicId = id,
-                            onOpenArticle = { aid -> navController.navigate("reader/$aid") },
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
-                    composable("mine") {
-                        MineScreen(onOpenArticle = { id -> navController.navigate("reader/$id") })
-                    }
-                    composable("brief") {
-                        BriefScreen(
-                            // V0.3.2 P6: brief history entry
-                            onOpenHistory = { navController.navigate("briefHistory") },
-                        )
-                    }
-                    composable("briefHistory") {
-                        BriefHistoryScreen(
-                            onOpenItem = { id -> navController.navigate("briefHistory/$id") },
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
-                    composable("briefHistory/{historyId}") { entry ->
-                        val id = entry.arguments?.getString("historyId")?.toLongOrNull() ?: 0L
-                        BriefHistoryDetailScreen(
-                            historyId = id,
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
-                    composable("settings") {
-                        SettingsScreen()
-                    }
-                    composable("reader/{articleId}") { entry ->
-                        val id = entry.arguments?.getString("articleId")?.toLongOrNull() ?: 0L
-                        ReaderScreen(articleId = id, onBack = { navController.popBackStack() })
-                    }
-                    composable("history") {
-                        HistoryScreen(
-                            onOpenArticle = { id -> navController.navigate("reader/$id") },
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
-                    composable("search") {
-                        SearchScreen(
-                            onOpenArticle = { id -> navController.navigate("reader/$id") },
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
-                    composable("event/{eventId}") { entry ->
-                        val id = entry.arguments?.getString("eventId")?.toLongOrNull() ?: 0L
-                        EventScreen(
-                            eventId = id,
-                            onOpenArticle = { aid -> navController.navigate("reader/$aid") },
-                            onBack = { navController.popBackStack() },
+                } else {
+                    Scaffold(
+                        bottomBar = {
+                            if (isTopLevel && !readerCoversSinglePane) {
+                                NavigationBar(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                ) {
+                                    for (tab in tabs) {
+                                        NavigationBarItem(
+                                            selected = currentRoute == tab.route,
+                                            onClick = { navigateTab(navController, tab.route) },
+                                            icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
+                                            label = { Text(stringResource(tab.labelRes)) },
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                    ) { padding ->
+                        AppNavHost(
+                            navController = navController,
+                            paneMode = paneMode,
+                            reducedMotion = reducedMotion,
+                            fold = fold,
+                            sessionVm = sessionVm,
+                            session = session,
+                            modifier = Modifier.padding(padding),
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+private fun navigateTab(navController: NavHostController, route: String) {
+    navController.navigate(route) {
+        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@Composable
+private fun AppNavHost(
+    navController: NavHostController,
+    paneMode: PaneMode,
+    reducedMotion: Boolean,
+    fold: com.ljt.news.ui.adaptive.WindowFold?,
+    sessionVm: ReadingSessionViewModel,
+    session: com.ljt.news.ui.adaptive.ReadingSession,
+    modifier: Modifier = Modifier,
+) {
+    NavHost(
+        navController = navController,
+        startDestination = "home",
+        modifier = modifier,
+    ) {
+        composable("home") {
+            val foldableBridge = remember(paneMode, session.selectedArticleId, session.category, sessionVm) {
+                sessionVm.bridgeFor(paneMode = paneMode, snapshot = session)
+            }
+            FoldableListDetail(
+                mode = paneMode,
+                selectedId = session.selectedArticleId,
+                reducedMotion = reducedMotion,
+                fold = fold,
+                onBack = { sessionVm.back(paneMode) },
+                list = {
+                    HomeScreen(
+                        onOpenArticle = { id -> sessionVm.select(id) },
+                        onOpenSubs = { navController.navigate("subs") },
+                        onOpenHistory = { navController.navigate("history") },
+                        onOpenSearch = { navController.navigate("search") },
+                        onOpenEvent = { id -> navController.navigate("event/$id") },
+                        // V0.3.2 P1: snackbar "查看" jumps to 设置 → 新闻源状态
+                        onOpenSettings = { navController.navigate("settings") },
+                        foldableBridge = foldableBridge,
+                    )
+                },
+                detail = { articleId, twoPane ->
+                    val owner = sessionVm.readerOwnerFor(articleId)
+                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                        ReaderScreen(
+                            articleId = articleId,
+                            onBack = { sessionVm.back(paneMode) },
+                            twoPane = twoPane,
+                            initialAnchor = if (session.selectedArticleId == articleId) session.anchor else null,
+                            onAnchorChanged = { anchor -> sessionVm.setAnchor(articleId, anchor) },
+                        )
+                    }
+                },
+                empty = { ReaderEmptyPane() },
+            )
+        }
+        composable("subs") {
+            SubsScreen()
+        }
+        composable("topics") {
+            TopicsScreen(
+                onOpenTopic = { id -> navController.navigate("topic/$id") },
+                onOpenArticle = { id -> navController.navigate("reader/$id") },
+            )
+        }
+        composable("topic/{topicId}") { entry ->
+            val id = entry.arguments?.getString("topicId")?.toLongOrNull() ?: 0L
+            TopicDetailScreen(
+                topicId = id,
+                onOpenArticle = { aid -> navController.navigate("reader/$aid") },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable("mine") {
+            MineScreen(onOpenArticle = { id -> navController.navigate("reader/$id") })
+        }
+        composable("brief") {
+            BriefScreen(
+                // V0.3.2 P6: brief history entry
+                onOpenHistory = { navController.navigate("briefHistory") },
+            )
+        }
+        composable("briefHistory") {
+            BriefHistoryScreen(
+                onOpenItem = { id -> navController.navigate("briefHistory/$id") },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable("briefHistory/{historyId}") { entry ->
+            val id = entry.arguments?.getString("historyId")?.toLongOrNull() ?: 0L
+            BriefHistoryDetailScreen(
+                historyId = id,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable("settings") {
+            SettingsScreen()
+        }
+        composable("reader/{articleId}") { entry ->
+            val id = entry.arguments?.getString("articleId")?.toLongOrNull() ?: 0L
+            ReaderScreen(articleId = id, onBack = { navController.popBackStack() })
+        }
+        composable("history") {
+            HistoryScreen(
+                onOpenArticle = { id -> navController.navigate("reader/$id") },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable("search") {
+            SearchScreen(
+                onOpenArticle = { id -> navController.navigate("reader/$id") },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable("event/{eventId}") { entry ->
+            val id = entry.arguments?.getString("eventId")?.toLongOrNull() ?: 0L
+            EventScreen(
+                eventId = id,
+                onOpenArticle = { aid -> navController.navigate("reader/$aid") },
+                onBack = { navController.popBackStack() },
+            )
         }
     }
 }

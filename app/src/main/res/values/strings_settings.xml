@@ -155,4 +155,11 @@
     <string name="subs_msg_opml_empty">No sources found in that OPML file</string>
     <string name="subs_msg_opml_imported">Sources imported: %1$d</string>
     <string name="subs_msg_opml_exported">Sources exported: %1$d</string>
+    <string name="settings_storage_clearing_images">Clearing images…</string>
+    <string name="settings_storage_image_scope">Only downloaded images. News, bookmarks, subscriptions, reading history and AI settings are kept.</string>
+    <string name="settings_storage_image_result">Freed %1$s · Image cache: %2$s before, %3$s now</string>
+    <string name="settings_storage_image_empty">No downloaded images to clear.</string>
+    <string name="settings_storage_image_unchanged">No space freed. Try again after images finish loading.</string>
+    <string name="settings_storage_image_unavailable">Image cache is unavailable.</string>
+    <string name="settings_storage_image_error">Could not clear the image cache. Try again.</string>
 </resources>

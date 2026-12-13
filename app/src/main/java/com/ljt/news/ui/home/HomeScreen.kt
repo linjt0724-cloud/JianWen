@@ -2,9 +2,17 @@ package com.ljt.news.ui.home
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,15 +22,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +47,7 @@ import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -41,10 +57,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.annotation.StringRes
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -56,11 +81,15 @@ import com.ljt.news.R
 import com.ljt.news.data.db.ArticleListRow
 import kotlinx.coroutines.flow.collect
 import com.ljt.news.data.repo.NewsRepository
+import com.ljt.news.domain.HomeCategoryLogic
+import com.ljt.news.ui.adaptive.HomeFoldableBridge
+import com.ljt.news.ui.adaptive.rememberBridgedChannelListState
+import com.ljt.news.ui.adaptive.leftPaneChannelSwipe
 import com.ljt.news.ui.util.preciseTime
 
 private val HOME_TABS = listOf("all", "hot", "ai", "tech", "world", "finance", "energy", "sports", "zh", "other")
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     onOpenArticle: (Long) -> Unit,
@@ -69,6 +98,7 @@ fun HomeScreen(
     onOpenSearch: () -> Unit = {},
     onOpenEvent: (Long) -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    foldableBridge: HomeFoldableBridge? = null,
     viewModel: HomeViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsState()
@@ -77,11 +107,23 @@ fun HomeScreen(
     val clusters by viewModel.clusters.collectAsState()
     val savedOrder by viewModel.tabs.collectAsState()
     // V0.2.3: dynamic tab order — all/hot pinned, then user order, then remaining defaults
-    val tabs = remember(savedOrder) {
-        listOf("all", "hot") + savedOrder.filter { it !in listOf("all", "hot") } +
-            HOME_TABS.filter { it !in listOf("all", "hot") && it !in savedOrder }
+    val tabs = savedOrder.ifEmpty { HOME_TABS }
+    val activeTab = state.category.takeIf { it in tabs } ?: tabs.first()
+    val scrollPositions = rememberSaveableStateHolder()
+    val selectCategory: (String) -> Unit = remember(viewModel, foldableBridge) {
+        { tab ->
+            viewModel.selectCategory(tab)
+            foldableBridge?.onCategoryChanged?.invoke(tab)
+        }
     }
-    val listState = rememberLazyListState()
+    val openArticle = foldableBridge?.onOpenArticle ?: onOpenArticle
+    LaunchedEffect(foldableBridge?.category) {
+        val target = foldableBridge?.category
+        if (target != null && target in tabs && target != state.category) viewModel.selectCategory(target)
+    }
+    LaunchedEffect(tabs, state.category) {
+        if (activeTab != state.category) viewModel.selectCategory(activeTab)
+    }
     // V0.3.2 P1: refresh outcome as a transient Snackbar (3-5s auto-dismiss) instead of a
     // permanently-anchored banner; long-term per-source status lives in 设置 → 新闻源状态.
     val snackbarHost = remember { SnackbarHostState() }
@@ -109,156 +151,229 @@ fun HomeScreen(
         }
     }
 
+    val paper = if (isSystemInDarkTheme()) NightPaper else DayPaper
+    var showEditionMenu by remember { mutableStateOf(false) }
     Scaffold(
+        containerColor = paper.page,
+        contentColor = paper.ink,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
+                title = {
+                    Text(
+                        stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                },
                 actions = {
-                    // V0.2.3: search & history entries
+                    // Existing hot channel stays one tap away, regardless of the visible tab strip.
+                    if (activeTab != "hot" && "hot" in tabs) {
+                        TextButton(onClick = { selectCategory("hot") }) {
+                            Text(stringResource(R.string.editorial_hot_short), color = paper.accent, maxLines = 1)
+                        }
+                    }
                     IconButton(onClick = onOpenSearch) {
                         Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.cd_search))
                     }
-                    IconButton(onClick = onOpenHistory) {
-                        Icon(Icons.Filled.History, contentDescription = stringResource(R.string.cd_history))
-                    }
-                    if (state.refreshing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                    } else {
-                        IconButton(onClick = { viewModel.refresh() }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.cd_refresh))
+                    Box {
+                        IconButton(onClick = { showEditionMenu = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.editorial_more_actions))
+                        }
+                        DropdownMenu(expanded = showEditionMenu, onDismissRequest = { showEditionMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.cd_history)) },
+                                leadingIcon = { Icon(Icons.Filled.History, contentDescription = null) },
+                                onClick = { showEditionMenu = false; onOpenHistory() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_refresh)) },
+                                leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                                enabled = !state.refreshing,
+                                onClick = { showEditionMenu = false; viewModel.refresh() },
+                            )
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = paper.page,
+                    titleContentColor = paper.ink,
+                    actionIconContentColor = paper.ink,
                 ),
             )
         },
         snackbarHost = { SnackbarHost(snackbarHost) },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
+        Column(
+            Modifier.padding(padding).fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.fillMaxWidth().height(2.dp)) {
+                if (state.refreshing) LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                    color = paper.accent,
+                    trackColor = paper.rule,
+                ) else HorizontalDivider(color = paper.rule)
+            }
             ScrollableTabRow(
-                selectedTabIndex = tabs.indexOf(state.category).coerceAtLeast(0),
+                selectedTabIndex = tabs.indexOf(activeTab),
                 edgePadding = 12.dp,
+                containerColor = paper.page,
+                contentColor = paper.accent,
+                // Material tracks the selected channel; only a short ink stroke moves.
+                indicator = { positions ->
+                    positions.getOrNull(tabs.indexOf(activeTab))?.let { selected ->
+                        Box(Modifier.tabIndicatorOffset(selected).height(2.dp), contentAlignment = Alignment.Center) {
+                            Spacer(Modifier.width(22.dp).height(2.dp).background(paper.accent))
+                        }
+                    }
+                },
+                divider = { HorizontalDivider(color = paper.rule) },
             ) {
                 for (tab in tabs) {
                     Tab(
-                        selected = state.category == tab,
-                        onClick = { viewModel.selectCategory(tab) },
-                        text = { Text(categoryTabLabel(tab), style = MaterialTheme.typography.labelLarge) },
+                        selected = activeTab == tab,
+                        selectedContentColor = paper.accent,
+                        unselectedContentColor = paper.muted,
+                        onClick = { selectCategory(tab) },
+                        text = { Text(categoryTabLabel(tab), style = MaterialTheme.typography.labelLarge, maxLines = 1) },
                     )
                 }
             }
 
             // V0.3.5.1: mode/importance controls live OUTSIDE the article list so they stay
             // clickable no matter what the content area shows (empty results must never trap
-            // the user). Same chips, same hierarchy as V0.3.5 — just always visible.
+            // the user). Wrap the controls on narrow displays or larger system text.
             if (state.category == "all") {
                 val controls = homeControlPresentation(state.curatedMode, state.importantOnly)
-                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    Text(
-                        stringResource(R.string.home_mode_title),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 3.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         androidx.compose.material3.FilterChip(
                             selected = controls.curatedSelected,
                             onClick = { if (!state.curatedMode) viewModel.toggleCurated() },
                             label = { Text(stringResource(controls.curatedLabelRes)) },
+                            colors = editorialChipColors(paper),
                         )
                         androidx.compose.material3.FilterChip(
                             selected = !controls.curatedSelected,
                             onClick = { if (state.curatedMode) viewModel.toggleCurated() },
                             label = { Text(stringResource(controls.allNewsLabelRes)) },
+                            colors = editorialChipColors(paper),
                         )
-                    }
-                    if (controls.showsImportanceFilter) {
-                        Text(
-                            stringResource(R.string.home_filter_title),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                        androidx.compose.material3.FilterChip(
-                            selected = controls.importantSelected,
-                            onClick = { viewModel.toggleImportant() },
-                            label = { Text(stringResource(R.string.home_filter_important_only)) },
-                        )
+                        if (controls.showsImportanceFilter) {
+                            androidx.compose.material3.FilterChip(
+                                selected = controls.importantSelected,
+                                onClick = { viewModel.toggleImportant() },
+                                label = { Text(stringResource(R.string.home_filter_important_only)) },
+                                colors = editorialChipColors(paper),
+                            )
+                        }
                     }
                 }
             }
 
-            when {
-                state.category == "hot" -> {
-                    HotListContent(hot, hotZhihu, onRetry = { viewModel.refresh() })
-                }
-                state.articles.isEmpty() -> {
-                    HomeEmptyContent(
-                        state = state,
-                        onOpenSubs = onOpenSubs,
-                        onRetry = { viewModel.refresh() },
-                        onDisableImportant = { if (state.importantOnly) viewModel.toggleImportant() },
+            val readingSurface = Modifier.widthIn(max = 760.dp).fillMaxWidth().weight(1f)
+                .leftPaneChannelSwipe(
+                    enabled = foldableBridge?.enableFallbackChannelSwipe != false,
+                    tabs = tabs,
+                    currentCategory = activeTab,
+                    onSelectCategory = selectCategory,
+                )
+            androidx.compose.foundation.layout.Box(readingSurface) {
+                scrollPositions.SaveableStateProvider(activeTab) {
+                    val listState = rememberBridgedChannelListState(
+                        category = activeTab,
+                        itemCount = state.articles.size,
+                        itemsMatchCategory = activeTab == state.category &&
+                            (activeTab == "all" || state.articles.all { it.category == activeTab }),
+                        bridge = foldableBridge,
                     )
-                }
-                else -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        // V0.3.0 P6 + V0.3.2 P2: same-event aggregation on the 全部 tab.
-                        // V0.3.2: events are now strict (≥2 sources or same-source consecutive ≥3),
-                        // and the home presence is a slim entry row instead of five big cards.
-                        if (state.category == "all" && clusters.isNotEmpty()) {
-                            item(key = "clusters_hdr") {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(top = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        stringResource(R.string.home_clusters_title),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        pluralStringResource(
-                                            R.plurals.event_count, clusters.size, clusters.size,
-                                        ),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                            items(clusters.take(3), key = { "cluster_${it.id}" }) { c ->
-                                val srcCount = com.ljt.news.data.repo.JsonLists.decodeStrings(c.sourcesJson).size
-                                Row(
-                                    Modifier.fillMaxWidth().clickable { onOpenEvent(c.id) }.padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        "▸ ${c.title}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        pluralStringResource(R.plurals.outlet_count, srcCount, srcCount),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
+                    when {
+                        activeTab != state.category -> Unit
+                        state.category == "hot" -> {
+                            HotListContent(hot, hotZhihu, listState, paper, onRetry = { viewModel.refresh() })
                         }
-                        items(state.articles, key = { it.id }) { article ->
-                            ArticleCard(article) { onOpenArticle(article.id) }
+                        state.articles.isEmpty() -> {
+                            HomeEmptyContent(
+                                state = state,
+                                onOpenSubs = onOpenSubs,
+                                onRetry = { viewModel.refresh() },
+                                onDisableImportant = { if (state.importantOnly) viewModel.toggleImportant() },
+                            )
+                        }
+                        else -> {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                            ) {
+                                val lead = state.articles.firstOrNull().takeIf {
+                                    state.category == "all" && state.curatedMode
+                                }
+                                val bodyOffset = if (lead == null) 0 else 1
+                                if (lead != null) {
+                                    item(key = lead.id) {
+                                        EditorialArticle(lead, paper, featured = true, isSelected = foldableBridge?.selectedArticleId == lead.id) { openArticle(lead.id) }
+                                    }
+                                }
+                                // V0.3.0 P6 + V0.3.2 P2: same-event aggregation on the 全部 tab.
+                                // V0.3.2: events are now strict (≥2 sources or same-source consecutive ≥3),
+                                // and the home presence is a slim entry row instead of five big cards.
+                                if (state.category == "all" && clusters.isNotEmpty()) {
+                                    item(key = "clusters_hdr") {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(top = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                stringResource(R.string.home_clusters_title),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            Text(
+                                                pluralStringResource(
+                                                    R.plurals.event_count, clusters.size, clusters.size,
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    items(clusters.take(3), key = { "cluster_${it.id}" }) { c ->
+                                        val srcCount = com.ljt.news.data.repo.JsonLists.decodeStrings(c.sourcesJson).size
+                                        Row(
+                                            Modifier.fillMaxWidth().clickable { onOpenEvent(c.id) }.padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                "▸ ${c.title}",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            Text(
+                                                pluralStringResource(R.plurals.outlet_count, srcCount, srcCount),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                                // Only skip the row already rendered above, without changing article IDs.
+                                items(
+                                    count = state.articles.size - bodyOffset,
+                                    key = { index -> state.articles[index + bodyOffset].id },
+                                ) { index ->
+                                    val article = state.articles[index + bodyOffset]
+                                    EditorialArticle(article, paper, isSelected = foldableBridge?.selectedArticleId == article.id) { openArticle(article.id) }
+                                }
+                            }
                         }
                     }
                 }
@@ -308,6 +423,8 @@ private fun refreshDoneMessage(summary: RefreshSummary): String {
 private fun HotListContent(
     weibo: List<com.ljt.news.data.db.HotItemEntity>,
     zhihu: List<com.ljt.news.data.db.HotItemEntity>,
+    listState: LazyListState,
+    paper: EditorialPaper,
     onRetry: () -> Unit,
 ) {
     if (weibo.isEmpty() && zhihu.isEmpty()) {
@@ -331,62 +448,64 @@ private fun HotListContent(
     }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        state = listState,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 8.dp),
     ) {
         if (weibo.isNotEmpty()) {
             item(key = "hdr_weibo") {
                 Text(
                     stringResource(R.string.home_hot_weibo_header, weibo.size),
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = paper.accent,
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
             }
-            items(weibo, key = { "w_${it.id}" }) { item -> HotRow(item) }
+            items(weibo, key = { "w_${it.id}" }) { item -> HotRow(item, paper) }
         }
         if (zhihu.isNotEmpty()) {
             item(key = "hdr_zhihu") {
                 Text(
                     stringResource(R.string.home_hot_zhihu_header, zhihu.size),
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = paper.accent,
                     modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                 )
             }
-            items(zhihu, key = { "z_${it.id}" }) { item -> HotRow(item) }
+            items(zhihu, key = { "z_${it.id}" }) { item -> HotRow(item, paper) }
         }
     }
 }
 
 @Composable
-private fun HotRow(item: com.ljt.news.data.db.HotItemEntity) {
+private fun HotRow(item: com.ljt.news.data.db.HotItemEntity, paper: EditorialPaper) {
     val context = LocalContext.current
-    ElevatedCard(Modifier.fillMaxWidth().clickable {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.url))) }
-    }) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.url))) }
+            }.padding(vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
             Text(
-                "${item.rank}",
-                style = MaterialTheme.typography.titleMedium,
+                item.rank.toString().padStart(2, '0'),
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = when (item.rank) {
-                    1 -> MaterialTheme.colorScheme.error
-                    2, 3 -> MaterialTheme.colorScheme.tertiary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.width(28.dp),
+                color = if (item.rank <= 3) paper.accent else paper.muted,
             )
-            Text(item.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.weight(1f))
+            Text(
+                item.title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                color = paper.ink,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
             item.heat?.let { heat ->
-                Text(
-                    formatHeat(heat),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(formatHeat(heat), style = MaterialTheme.typography.labelMedium, color = paper.muted)
             }
         }
+        HorizontalDivider(color = paper.rule)
     }
 }
 
@@ -398,6 +517,86 @@ private fun HotRow(item: com.ljt.news.data.db.HotItemEntity) {
 private fun formatHeat(v: Long): String =
     if (v >= 10_000) stringResource(R.string.home_heat_wan, "${v / 10_000}")
     else stringResource(R.string.home_heat_plain, "$v")
+
+// A paper-like reading surface without images, bundled font downloads, or custom animation.
+private data class EditorialPaper(val page: Color, val ink: Color, val muted: Color, val rule: Color, val accent: Color)
+private val DayPaper = EditorialPaper(Color(0xFFF8F4EB), Color(0xFF26211B), Color(0xFF65594D), Color(0xFFDDD2C2), Color(0xFF9F3225))
+private val NightPaper = EditorialPaper(Color(0xFF201C19), Color(0xFFEFE5D7), Color(0xFFBDB0A0), Color(0xFF4B4037), Color(0xFFFFA391))
+
+@Composable
+private fun editorialChipColors(paper: EditorialPaper) = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+    labelColor = paper.muted,
+    selectedContainerColor = paper.rule,
+    selectedLabelColor = paper.ink,
+)
+
+@Composable
+private fun EditorialArticle(
+    article: ArticleListRow,
+    paper: EditorialPaper,
+    featured: Boolean = false,
+    isSelected: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Column {
+        Column(
+            Modifier.fillMaxWidth().semantics { selected = isSelected }
+                .background(if (isSelected) paper.accent.copy(alpha = 0.09f) else Color.Transparent)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(vertical = if (featured) 23.dp else 13.dp),
+            verticalArrangement = Arrangement.spacedBy(if (featured) 8.dp else 5.dp),
+        ) {
+            Text(
+                article.titleZh?.takeIf { it.isNotBlank() } ?: article.title,
+                style = if (featured) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
+                fontFamily = if (featured) FontFamily.Serif else null,
+                fontWeight = if (featured) FontWeight.Bold else if (article.read) FontWeight.Normal else FontWeight.SemiBold,
+                color = if (article.read) paper.muted else paper.ink,
+                maxLines = if (featured) 4 else 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (featured) Modifier.semantics { heading() } else Modifier,
+            )
+            if (featured) {
+                article.summaryText?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = paper.muted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            val prioritization = when {
+                featured -> stringResource(R.string.home_mode_curated)
+                article.aiRating == 2 -> stringResource(R.string.home_badge_important)
+                else -> null
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val sourceLabel = listOfNotNull(prioritization, article.feedName.takeIf { it.isNotBlank() })
+                    .joinToString(" · ")
+                Text(
+                    sourceLabel,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (prioritization == null) paper.muted else paper.accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(preciseTime(article.publishedAt), style = MaterialTheme.typography.labelMedium, color = paper.muted)
+            }
+        }
+        if (featured) {
+            HorizontalDivider(thickness = 2.dp, color = paper.rule)
+            Spacer(Modifier.height(3.dp))
+        }
+        HorizontalDivider(color = paper.rule)
+    }
+}
 
 /** V0.3.2 P0: text-only homepage card — 来源 · 时间 · 分类 / title / AI importance / summary.
  *  Images stay in the reader only (removed here to fix layout drift and raise information density). */

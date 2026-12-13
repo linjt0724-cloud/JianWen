@@ -5,8 +5,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import com.ljt.news.data.i18n.AppLanguage
 import com.ljt.news.data.i18n.AppLocaleManager
+import com.ljt.news.debug.FoldableFixtureHarness
 import com.ljt.news.ui.nav.AppRoot
 import com.ljt.news.ui.theme.NewsTheme
 import kotlinx.coroutines.runBlocking
@@ -48,9 +50,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // V0.2 fix: auto status-bar icon appearance for light/dark themes
         enableEdgeToEdge()
+        val fixture = FoldableFixtureHarness.prepare(intent, isFirstCreate = savedInstanceState == null)
         setContent {
-            NewsTheme {
-                AppRoot()
+            NewsTheme(darkTheme = fixture.darkOverride ?: isSystemInDarkTheme()) {
+                AppRoot(
+                    initialArticleId = fixture.initialArticleId,
+                    initialCategory = fixture.initialCategory,
+                    forceReducedMotion = fixture.forceReducedMotion,
+                )
             }
         }
     }

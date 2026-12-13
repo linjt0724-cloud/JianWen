@@ -55,13 +55,49 @@ object StorageManager {
         0L
     }
 
-    suspend fun clearImageCache(context: Context): Boolean = withContext(Dispatchers.IO) {
-        try {
-            context.imageLoader.diskCache?.clear()
-            true
+    enum class ImageCacheClearStatus { CLEARED, EMPTY, NO_SPACE_RELEASED, UNAVAILABLE, FAILED }
+
+    data class ImageCacheClearResult(
+        val status: ImageCacheClearStatus,
+        val beforeBytes: Long? = null,
+        val afterBytes: Long? = null,
+    ) {
+        val freedBytes: Long get() = if (beforeBytes == null || afterBytes == null) 0L
+            else (beforeBytes - afterBytes).coerceAtLeast(0L)
+    }
+
+    internal fun clearMeasuredImageCache(
+        size: () -> Long,
+        clear: () -> Unit,
+    ): ImageCacheClearResult {
+        var before: Long? = null
+        return try {
+            val measured = size()
+            before = measured
+            if (measured == 0L) ImageCacheClearResult(ImageCacheClearStatus.EMPTY, 0L, 0L)
+            else {
+                clear()
+                val after = size()
+                val status = if (after < measured) ImageCacheClearStatus.CLEARED
+                    else ImageCacheClearStatus.NO_SPACE_RELEASED
+                ImageCacheClearResult(status, measured, after)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
-            false
+            ImageCacheClearResult(ImageCacheClearStatus.FAILED, before)
         }
+    }
+
+    suspend fun clearImageCache(context: Context): ImageCacheClearResult = withContext(Dispatchers.IO) {
+        val cache = try {
+            context.imageLoader.diskCache
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return@withContext ImageCacheClearResult(ImageCacheClearStatus.FAILED)
+        } ?: return@withContext ImageCacheClearResult(ImageCacheClearStatus.UNAVAILABLE)
+        clearMeasuredImageCache({ cache.size }, { cache.clear() })
     }
 
     /** Delete non-favorite articles older than [days]; days<=0 is a no-op. Returns deleted count. */

@@ -6,6 +6,17 @@ package com.ljt.news.domain
  * Android dependencies (task book P9 requires category visibility save/restore tests).
  */
 object HomeCategoryLogic {
+    fun isClearlyHorizontal(dx: Float, dy: Float): Boolean =
+        dx.isFinite() && dy.isFinite() && kotlin.math.abs(dx) > 1.5f * kotlin.math.abs(dy)
+
+    /** One adjacent visible page per completed swipe; no wraparound at the edges. */
+    fun swipeTarget(tabs: List<String>, current: String, delta: Float, minimum: Float): String? {
+        if (!delta.isFinite() || minimum <= 0f || kotlin.math.abs(delta) < minimum) return null
+        val index = tabs.indexOf(current)
+        if (index < 0) return null
+        return tabs.getOrNull(index + if (delta < 0) 1 else -1)
+    }
+
 
     /** Home tab list: all/hot pinned first, then visible user order, then visible defaults. */
     fun visibleTabs(savedOrder: List<String>, hiddenCategories: Set<String>, allCategories: List<String>): List<String> {

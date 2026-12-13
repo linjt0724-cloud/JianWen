@@ -3,4 +3,6 @@
 
     <string name="notif_channel_general">新闻更新</string>
     <string name="notif_channel_important">重要新闻</string>
+    <string name="editorial_hot_short">微博热榜</string>
+    <string name="editorial_more_actions">更多新闻操作</string>
 </resources>

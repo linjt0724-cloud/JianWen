@@ -36,6 +36,11 @@
     <string name="home_empty_filtered_body">Switch category or content mode to see other news.</string>
     <string name="home_empty_no_content_body">Pull to refresh, or tap refresh in the top-right corner.</string>
 
+    <!-- Foldable two-pane reader empty state -->
+    <string name="fold_empty_title">Pick a story to read</string>
+    <string name="fold_empty_body">Select any article from the list on the left. Your place stays with you when you fold or unfold.</string>
+    <string name="cd_close_reader">Close article</string>
+
     <!-- %1$s = number of subscriptions that failed to update -->
     <plurals name="home_failed_source_count">
         <item quantity="one">%1$d subscription</item>

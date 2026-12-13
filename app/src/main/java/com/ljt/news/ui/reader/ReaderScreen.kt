@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Pause
@@ -58,13 +60,18 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -78,10 +85,24 @@ import com.ljt.news.ui.common.asString
 import com.ljt.news.ui.common.resolve
 import com.ljt.news.ui.util.relativeTime
 import com.ljt.news.domain.Bilingual
+import com.ljt.news.ui.adaptive.AdaptiveLayoutPolicy
+import com.ljt.news.ui.adaptive.BlockBox
+import com.ljt.news.ui.adaptive.ReadingAnchor
+import com.ljt.news.ui.adaptive.ReadingAnchorMath
+import com.ljt.news.ui.theme.NewsDarkColors
+import com.ljt.news.ui.theme.NewsLightColors
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReaderScreen(articleId: Long, onBack: () -> Unit, viewModel: ReaderViewModel = viewModel()) {
+fun ReaderScreen(
+    articleId: Long,
+    onBack: () -> Unit,
+    twoPane: Boolean = false,
+    initialAnchor: ReadingAnchor? = null,
+    onAnchorChanged: (ReadingAnchor) -> Unit = {},
+    viewModel: ReaderViewModel = viewModel(),
+) {
     val state by viewModel.state.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -93,8 +114,8 @@ fun ReaderScreen(articleId: Long, onBack: () -> Unit, viewModel: ReaderViewModel
     val sysDark = androidx.compose.foundation.isSystemInDarkTheme()
     val scheme = when {
         readerThemePref == "system" || readerThemePref == "dark" == sysDark -> MaterialTheme.colorScheme
-        readerThemePref == "dark" -> androidx.compose.material3.darkColorScheme()
-        else -> androidx.compose.material3.lightColorScheme()
+        readerThemePref == "dark" -> NewsDarkColors
+        else -> NewsLightColors
     }
     val factor = when (fontScale) { 0 -> 0.875f; 2 -> 1.15f; else -> 1f }
     val base = MaterialTheme.typography
@@ -129,7 +150,12 @@ fun ReaderScreen(articleId: Long, onBack: () -> Unit, viewModel: ReaderViewModel
                         viewModel.releaseTts()
                         onBack()
                     }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                        Icon(
+                            if (twoPane) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(
+                                if (twoPane) R.string.cd_close_reader else R.string.cd_back,
+                            ),
+                        )
                     }
                 },
                 actions = {
@@ -175,7 +201,13 @@ fun ReaderScreen(articleId: Long, onBack: () -> Unit, viewModel: ReaderViewModel
                 modifier = Modifier.padding(padding).padding(32.dp),
             )
 
-            else -> ReaderBody(state = state, viewModel = viewModel, contentPadding = padding)
+            else -> ReaderBody(
+                state = state,
+                viewModel = viewModel,
+                contentPadding = padding,
+                initialAnchor = initialAnchor,
+                onAnchorChanged = onAnchorChanged,
+            )
         }
     }
     }
@@ -211,15 +243,63 @@ private fun NoteDialog(initial: String?, onSave: (String?) -> Unit, onDismiss: (
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReaderBody(state: ReaderUiState, viewModel: ReaderViewModel, contentPadding: PaddingValues) {
+private fun ReaderBody(
+    state: ReaderUiState,
+    viewModel: ReaderViewModel,
+    contentPadding: PaddingValues,
+    initialAnchor: ReadingAnchor? = null,
+    onAnchorChanged: (ReadingAnchor) -> Unit = {},
+) {
     val article = state.article!!
-    Column(
+    val scrollState = rememberScrollState()
+    var bodyTop by remember(article.id) { mutableIntStateOf(0) }
+    val blockBoxes = remember(article.id) { mutableStateMapOf<Int, BlockBox>() }
+    var anchorRestored by remember(article.id) { mutableStateOf(initialAnchor == null) }
+
+    // Restore the reflow-proof reading anchor once the content has laid out after a fold/unfold,
+    // rotation, or process restore.
+    LaunchedEffect(article.id, initialAnchor, scrollState.maxValue, bodyTop, blockBoxes.size) {
+        if (anchorRestored || initialAnchor == null) return@LaunchedEffect
+        if (scrollState.maxValue <= 0 && initialAnchor.pageFraction > 0f) return@LaunchedEffect
+        val target = ReadingAnchorMath.offsetFor(
+            anchor = initialAnchor,
+            maxScroll = scrollState.maxValue,
+            bodyTop = bodyTop,
+            blocks = blockBoxes.values.toList(),
+        ) ?: return@LaunchedEffect
+        scrollState.scrollTo(target)
+        anchorRestored = true
+    }
+
+    // Continuously report the current reading anchor once restoration finishes.
+    LaunchedEffect(article.id, scrollState, anchorRestored) {
+        if (!anchorRestored) return@LaunchedEffect
+        snapshotFlow {
+            Triple(scrollState.value, scrollState.maxValue, bodyTop)
+        }.distinctUntilChanged().collect { (scroll, maxScroll, bTop) ->
+            val anchor = ReadingAnchorMath.anchorFor(
+                scroll = scroll,
+                maxScroll = maxScroll,
+                bodyTop = bTop,
+                blocks = blockBoxes.values.toList(),
+            )
+            onAnchorChanged(anchor)
+        }
+    }
+
+    Box(
         Modifier
             .fillMaxSize()
             .padding(contentPadding)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .verticalScroll(scrollState),
+        contentAlignment = Alignment.TopCenter,
     ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .widthIn(max = AdaptiveLayoutPolicy.READING_MAX_WIDTH_DP.dp)
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+        ) {
         // V0.2.3: hero image with graceful degradation (no image / load failure → neutral box)
         article.imageUrl?.takeIf { it.startsWith("http") }?.let { url ->
             Box(
@@ -425,10 +505,22 @@ private fun ReaderBody(state: ReaderUiState, viewModel: ReaderViewModel, content
         Spacer(Modifier.height(16.dp))
 
         // body by mode
-        SelectionContainer {
-            when (state.mode) {
-                Bilingual.Mode.ORIGINAL -> OriginalBody(state)
-                else -> BilingualBlocks(state, viewModel::toggleHighlight)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { coords -> bodyTop = coords.positionInParent().y.toInt() },
+        ) {
+            SelectionContainer {
+                when (state.mode) {
+                    Bilingual.Mode.ORIGINAL -> OriginalBody(state)
+                    else -> BilingualBlocks(
+                        state = state,
+                        onToggleHighlight = viewModel::toggleHighlight,
+                        onBlockPositioned = { idx, localTop, height ->
+                            blockBoxes[idx] = BlockBox(idx, bodyTop + localTop, height)
+                        },
+                    )
+                }
             }
         }
 
@@ -441,11 +533,16 @@ private fun ReaderBody(state: ReaderUiState, viewModel: ReaderViewModel, content
             }) { Text(stringResource(R.string.reader_view_original)) }
         }
         Spacer(Modifier.height(48.dp))
+        }
     }
 }
 
 @Composable
-private fun BilingualBlocks(state: ReaderUiState, onToggleHighlight: (Int) -> Unit) {
+private fun BilingualBlocks(
+    state: ReaderUiState,
+    onToggleHighlight: (Int) -> Unit,
+    onBlockPositioned: (index: Int, topInBody: Int, height: Int) -> Unit = { _, _, _ -> },
+) {
     val blocks = state.blocks
     if (blocks.isEmpty()) {
         FallbackText(state.article!!)
@@ -453,6 +550,11 @@ private fun BilingualBlocks(state: ReaderUiState, onToggleHighlight: (Int) -> Un
     }
     Column {
         for ((index, block) in blocks.withIndex()) {
+            Column(
+                Modifier.onGloballyPositioned { coords ->
+                    onBlockPositioned(index, coords.positionInParent().y.toInt(), coords.size.height)
+                },
+            ) {
             when (block.kind) {
                 Bilingual.Kind.IMAGE -> AsyncImage(
                     model = block.original,
@@ -515,6 +617,7 @@ private fun BilingualBlocks(state: ReaderUiState, onToggleHighlight: (Int) -> Un
                     }
                     Spacer(Modifier.height(10.dp))
                 }
+            }
             }
         }
     }

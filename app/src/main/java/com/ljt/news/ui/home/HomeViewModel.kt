@@ -1,5 +1,6 @@
 package com.ljt.news.ui.home
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ljt.news.NewsGraph
@@ -53,7 +54,7 @@ data class HomeUiState(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class HomeViewModel : ViewModel() {
+class HomeViewModel(private val savedState: SavedStateHandle = SavedStateHandle()) : ViewModel() {
 
     private val articleDao = NewsGraph.articleDao
 
@@ -63,7 +64,7 @@ class HomeViewModel : ViewModel() {
     /** V0.3.2 P7: curated mode is bounded to today's candidates (usually a few hundred). */
     private val CURATED_LIMIT = 500
 
-    private val category = MutableStateFlow("all")
+    private val category = savedState.getStateFlow("home.category", "all")
     private val refreshing = MutableStateFlow(false)
     private val showRead = MutableStateFlow(true)
     private val importantOnly = MutableStateFlow(false)
@@ -157,8 +158,10 @@ class HomeViewModel : ViewModel() {
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), QueryParams("all", true, emptyList(), false, emptyList()))
 
-    private val listRows: StateFlow<List<ArticleListRow>> = queryParams.flatMapLatest { p ->
-        if (p.enabledIds.isEmpty()) flowOf(emptyList())
+    private data class CategoryRows(val category: String, val rows: List<ArticleListRow>)
+
+    private val listRows: StateFlow<CategoryRows> = queryParams.flatMapLatest { p ->
+        if (p.enabledIds.isEmpty()) flowOf(CategoryRows(p.category, emptyList()))
         else articleDao.observeListPage(
             category = p.category,
             includeRead = p.includeRead,
@@ -167,8 +170,8 @@ class HomeViewModel : ViewModel() {
             clusterIds = p.clusterIds,
             limit = PAGE_LIMIT,
             offset = 0,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        ).map { CategoryRows(p.category, it) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CategoryRows(category.value, emptyList()))
 
     // ---- V0.3.2 P7: curated daily feed (default home mode) ----
     private data class CuratedParams(
@@ -266,7 +269,10 @@ class HomeViewModel : ViewModel() {
         listRows,
         curatedRows,
     ) { flags, rows, curated ->
-        MidRaw(flags.category, flags.refreshing, flags.importantOnly, flags.curatedMode, rows, curated)
+        MidRaw(
+            flags.category, flags.refreshing, flags.importantOnly, flags.curatedMode,
+            rows.rows.takeIf { rows.category == flags.category }.orEmpty(), curated,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MidRaw("all", false, false, true, emptyList(), emptyList()))
 
     private data class Mid(
@@ -425,7 +431,7 @@ class HomeViewModel : ViewModel() {
     }
 
     fun selectCategory(c: String) {
-        category.value = c
+        savedState["home.category"] = c
     }
 
     /** V0.3.0 P7: 只看重要 — always reversible, never replaces the full feed */

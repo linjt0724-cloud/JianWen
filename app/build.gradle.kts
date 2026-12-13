@@ -29,9 +29,34 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Local candidate only: cannot replace the installed production app.
+            applicationIdSuffix = ".candidate"
+            versionNameSuffix = "-candidate"
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug")
+        }
+        create("paperPreview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".paper"
+            versionNameSuffix = "-paper"
+            matchingFallbacks += listOf("release")
+        }
+        create("candidate") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".foldable"
+            versionNameSuffix = "-foldable"
+            matchingFallbacks += listOf("debug")
+        }
+    }
+    sourceSets {
+        getByName("paperPreview") {
+            java.srcDir("src/release/java")
+        }
+        getByName("candidate") {
+            java.srcDir("src/debug/java")
         }
     }
     compileOptions {
@@ -52,6 +77,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.window)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
