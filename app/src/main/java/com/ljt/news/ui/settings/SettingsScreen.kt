@@ -50,6 +50,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -70,6 +71,9 @@ import com.ljt.news.data.repo.NewsRepository
 import com.ljt.news.data.repo.StorageManager
 import com.ljt.news.ui.common.asString
 import com.ljt.news.ui.common.resolve
+import com.ljt.news.data.update.StableUpdate
+import com.ljt.news.data.update.StableUpdateClient
+import kotlinx.coroutines.launch
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -217,6 +221,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
                         StorageSection(viewModel)
                     }
                     SettingsGroup.About -> {
+                        StableReleaseRow()
                         SectionTitle(stringResource(R.string.settings_section_about))
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp)) {
@@ -247,6 +252,54 @@ fun SettingsScreen(viewModel: SettingsViewModel = viewModel()) {
                 }
                     Spacer(Modifier.height(24.dp))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StableReleaseRow() {
+    val context = LocalContext.current
+    val installed = remember(context.packageName) { StableUpdateClient.identity(context) }
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<StableUpdate.Result?>(null) }
+    val canCheck = installed != null && StableUpdate.isStable(installed)
+    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.settings_update_title), style = MaterialTheme.typography.titleMedium)
+            if (!canCheck) {
+                Text(stringResource(R.string.settings_update_preview), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                OutlinedButton(enabled = !checking, onClick = {
+                    checking = true
+                    result = null
+                    scope.launch {
+                        try {
+                            result = StableUpdateClient.check(requireNotNull(installed))
+                        } finally {
+                            checking = false
+                        }
+                    }
+                }) {
+                    Text(stringResource(if (checking) R.string.settings_update_checking else R.string.settings_update_check))
+                }
+            }
+            when (val r = result) {
+                is StableUpdate.Result.Available -> {
+                    Text(stringResource(R.string.settings_update_found, r.version))
+                    TextButton(onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.releasePage))) }
+                            .onFailure { result = StableUpdate.Result.NotAvailable }
+                    }) { Text(stringResource(R.string.settings_update_release_page)) }
+                }
+                null, StableUpdate.Result.Unsupported -> Unit
+                else -> Text(stringResource(when (r) {
+                    StableUpdate.Result.Current -> R.string.settings_update_current
+                    StableUpdate.Result.IncompatibleAndroid -> R.string.settings_update_android
+                    StableUpdate.Result.Invalid -> R.string.settings_update_invalid
+                    else -> R.string.settings_update_unavailable
+                }))
             }
         }
     }

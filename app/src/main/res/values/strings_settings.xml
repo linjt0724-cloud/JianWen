@@ -169,4 +169,14 @@
     <string name="settings_group_ai_hint">Providers, models and connection settings</string>
     <string name="settings_group_storage_hint">Cache usage and cleanup</string>
     <string name="settings_group_about_hint">Version, battery and background refresh</string>
+    <string name="settings_update_title">App updates</string>
+    <string name="settings_update_preview">This build does not use the stable update channel.</string>
+    <string name="settings_update_checking">Checking…</string>
+    <string name="settings_update_check">Check for updates</string>
+    <string name="settings_update_found">Version %1$s is available.</string>
+    <string name="settings_update_release_page">Open GitHub release</string>
+    <string name="settings_update_current">You already have the latest version.</string>
+    <string name="settings_update_android">The new version requires a newer Android version.</string>
+    <string name="settings_update_invalid">The update could not be verified. Your app was not changed.</string>
+    <string name="settings_update_unavailable">No update information available. Try again later.</string>
 </resources>
