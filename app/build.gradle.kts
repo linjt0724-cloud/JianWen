@@ -22,6 +22,24 @@ fun verifiedBuildCommit(): String = runCatching {
     if (p.waitFor() == 0 && hash.matches(Regex("[0-9a-f]{40}"))) hash else "unknown"
 }.getOrDefault("unknown")
 
+// A manual CI candidate can change its version, but cannot select a signing key.
+val ciVersionName = providers.gradleProperty("jianwenVersionName").orNull
+val ciVersionCodeText = providers.gradleProperty("jianwenVersionCode").orNull
+require((ciVersionName == null) == (ciVersionCodeText == null)) {
+    "Specify both JianWen version properties or neither"
+}
+val ciVersionCode = ciVersionCodeText?.let {
+    require(it.matches(Regex("[1-9][0-9]{0,9}"))) { "Invalid JianWen versionCode" }
+    (it.toIntOrNull() ?: error("Invalid JianWen versionCode")).also { n ->
+        require(n in 21..2100000000) { "JianWen candidate versionCode must exceed the v0.3.6 baseline" }
+    }
+}
+if (ciVersionName != null) {
+    require(ciVersionName.matches(Regex("(0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})"))) {
+        "Invalid JianWen versionName"
+    }
+}
+
 android {
     namespace = "com.ljt.news"
     compileSdk = 35
@@ -30,8 +48,8 @@ android {
         applicationId = "com.ljt.news"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "0.3.6"
+        versionCode = ciVersionCode ?: 20
+        versionName = ciVersionName ?: "0.3.6"
         buildConfigField("String", "GIT_HASH", "\"${gitShortHash()}\"")
         manifestPlaceholders["verifiedBuildCommit"] = verifiedBuildCommit()
     }
@@ -44,10 +62,12 @@ android {
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            // Stable release must be unsigned at build time; a separate verification step gates publishing.
+            signingConfig = null
         }
         create("paperPreview") {
             initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".paper"
             versionNameSuffix = "-paper"
             matchingFallbacks += listOf("release")

@@ -1,0 +1,48 @@
+name: JianWen unsigned release candidate
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Proposed numeric versionName (such as 0.3.7)'
+        required: true
+        type: string
+      version_code:
+        description: 'Proposed versionCode (must exceed published APK)'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  unsigned-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0'
+      - name: Build and verify unsigned candidate
+        env:
+          JIANWEN_VERSION_NAME: ${{ inputs.version_name }}
+          JIANWEN_VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          python3 scripts/release/test_verify_android_release.py
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease \
+            "-PjianwenVersionName=$JIANWEN_VERSION_NAME" "-PjianwenVersionCode=$JIANWEN_VERSION_CODE"
+          python3 scripts/release/check_unsigned_candidate.py \
+            --sdk-tools "$ANDROID_HOME/build-tools/34.0.0" \
+            --name "$JIANWEN_VERSION_NAME" --code "$JIANWEN_VERSION_CODE" \
+            --commit "$GITHUB_SHA" app/build/outputs/apk/release/app-release-unsigned.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jianwen-unsigned-not-installable
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
