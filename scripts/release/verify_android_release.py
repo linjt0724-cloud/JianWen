@@ -34,6 +34,7 @@ class Apk:
     digest: str
     size: int
     debuggable: bool
+    build_commit: str | None = None
 
 
 def require(condition, note):
@@ -48,6 +49,19 @@ def run(*argv):
     return result.stdout
 
 
+def manifest_commit(aapt_dump):
+    blocks = re.split(r"^\s*E: (\S+)[^\n]*\n", aapt_dump, flags=re.M)
+    found = []
+    for element, attrs in zip(blocks[1::2], blocks[2::2]):
+        if element != "meta-data":
+            continue
+        if not re.search(r'^\s*A: android:name\([^)]*\)="com\.ljt\.news\.BUILD_COMMIT"', attrs, re.M):
+            continue
+        commit = re.search(r'^\s*A: android:value\([^)]*\)="([0-9a-f]{40})"', attrs, re.M)
+        found.append(commit[1] if commit else None)
+    return found[0] if len(found) == 1 else None
+
+
 def inspect_apk(apk, aapt, apksigner):
     require(apk.is_file(), "missing APK")
     first = run(aapt, "dump", "badging", str(apk))
@@ -55,6 +69,7 @@ def inspect_apk(apk, aapt, apksigner):
     a = re.search(r"^sdkVersion:'(\d+)'$", first, re.M)
     b = re.search(r"^targetSdkVersion:'(\d+)'$", first, re.M)
     require(match and a and b, "APK package or SDK metadata unreadable")
+    embedded = manifest_commit(run(aapt, "dump", "xmltree", str(apk), "AndroidManifest.xml"))
     sig = run(apksigner, "verify", "--print-certs", str(apk))
     certs = SIGNER.findall(sig)
     require(len(certs) == 1, "APK must verify with exactly one signer")
@@ -62,7 +77,7 @@ def inspect_apk(apk, aapt, apksigner):
         digest = hashlib.file_digest(f, "sha256").hexdigest()
     package, code, name = match.groups()
     return Apk(package, int(code), name, int(a[1]), int(b[1]), certs[0].lower(), digest,
-               apk.stat().st_size, bool(re.search(r"^application-debuggable(?:\s|$)", first, re.M)))
+               apk.stat().st_size, bool(re.search(r"^application-debuggable(?:\s|$)", first, re.M)), embedded)
 
 
 def stable_manifest(base, new, baseline_sha, tag, commit, asset, signer=STABLE_CERT):
@@ -75,6 +90,7 @@ def stable_manifest(base, new, baseline_sha, tag, commit, asset, signer=STABLE_C
     require(not base.debuggable and not new.debuggable, "debug APK cannot enter stable releases")
     require(new.code > base.code, "candidate versionCode must be higher than installed versionCode")
     require(tag == f"v{new.name}", "release tag must match the candidate APK versionName")
+    require(new.build_commit == commit, "candidate APK lacks the expected embedded commit")
     require(new.min_sdk <= base.min_sdk, "candidate drops an Android version supported by the baseline")
     require(new.target_sdk >= base.target_sdk, "candidate target SDK regressed")
     require(0 < new.size <= 100 * 1024 * 1024 and HEX.fullmatch(new.digest), "invalid candidate size or digest")

@@ -15,6 +15,13 @@ fun gitShortHash(): String = try {
     "unknown"
 }
 
+// Also stamp the full revision so the release gate can verify the actual APK.
+fun verifiedBuildCommit(): String = runCatching {
+    val p = ProcessBuilder("git", "rev-parse", "HEAD").directory(rootDir).start()
+    val hash = p.inputStream.bufferedReader().use { it.readText().trim() }
+    if (p.waitFor() == 0 && hash.matches(Regex("[0-9a-f]{40}"))) hash else "unknown"
+}.getOrDefault("unknown")
+
 android {
     namespace = "com.ljt.news"
     compileSdk = 35
@@ -26,6 +33,7 @@ android {
         versionCode = 20
         versionName = "0.3.6"
         buildConfigField("String", "GIT_HASH", "\"${gitShortHash()}\"")
+        manifestPlaceholders["verifiedBuildCommit"] = verifiedBuildCommit()
     }
 
     buildTypes {

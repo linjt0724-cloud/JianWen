@@ -15,6 +15,9 @@
         android:theme="@style/Theme.NewsApp"
         android:usesCleartextTraffic="true">
 
+        <meta-data
+            android:name="com.ljt.news.BUILD_COMMIT"
+            android:value="${verifiedBuildCommit}" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
