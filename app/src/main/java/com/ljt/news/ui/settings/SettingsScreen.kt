@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -794,6 +795,20 @@ private fun StorageSection(viewModel: SettingsViewModel) {
     val clearingImages by viewModel.clearingImages.collectAsState()
     val imageClearResult by viewModel.imageClearResult.collectAsState()
     val retention by viewModel.retentionDays.collectAsState()
+    val clearingNews by viewModel.clearingNews.collectAsState()
+    val newsClearResult by viewModel.newsClearResult.collectAsState()
+    var confirmNews by rememberSaveable { mutableStateOf(false) }
+    if (confirmNews) AlertDialog(
+        onDismissRequest = { confirmNews = false },
+        title = { Text(stringResource(R.string.settings_news_cache_clear)) },
+        text = { Text(stringResource(R.string.settings_news_cache_scope)) },
+        confirmButton = { TextButton(onClick = { confirmNews = false; viewModel.clearNewsCache() }) {
+            Text(stringResource(R.string.settings_news_cache_confirm))
+        } },
+        dismissButton = { TextButton(onClick = { confirmNews = false }) {
+            Text(stringResource(android.R.string.cancel))
+        } },
+    )
 
     LaunchedEffect(Unit) { viewModel.refreshStorage() }
 
@@ -822,10 +837,12 @@ private fun StorageSection(viewModel: SettingsViewModel) {
             } ?: CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             Text(stringResource(R.string.settings_storage_retention), style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                for (days in StorageManager.RETENTION_OPTIONS) {
+            for (options in StorageManager.RETENTION_OPTIONS.chunked(2)) {
+              Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                for (days in options) {
                     androidx.compose.material3.FilterChip(
                         selected = retention == days,
+                        enabled = !clearingNews,
                         onClick = { viewModel.applyRetention(days) },
                         label = {
                             Text(
@@ -836,6 +853,21 @@ private fun StorageSection(viewModel: SettingsViewModel) {
                     )
                 }
             }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            OutlinedButton(onClick = { confirmNews = true }, enabled = !clearingNews) {
+                Text(stringResource(if (clearingNews) R.string.settings_news_cache_clearing else R.string.settings_news_cache_clear))
+            }
+            Text(stringResource(R.string.settings_news_cache_scope), style = MaterialTheme.typography.bodySmall)
+            newsClearResult?.let { result ->
+                Text(stringResource(R.string.settings_news_cache_counts, result.removed, result.retainedHistory),
+                    style = MaterialTheme.typography.bodySmall)
+                val freed = result.freedBytes
+                Text(if (freed == null) stringResource(R.string.settings_news_cache_measure_unavailable)
+                    else stringResource(R.string.settings_news_cache_freed, StorageManager.formatBytes(freed)),
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
             OutlinedButton(onClick = { viewModel.clearImageCache() }, enabled = !clearingImages) {
                 Text(stringResource(
                     if (clearingImages) R.string.settings_storage_clearing_images

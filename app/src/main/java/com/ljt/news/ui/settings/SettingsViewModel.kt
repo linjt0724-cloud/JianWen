@@ -179,6 +179,27 @@ class SettingsViewModel : ViewModel() {
         refreshStorage()
     }
 
+    private val _clearingNews = MutableStateFlow(false)
+    val clearingNews: StateFlow<Boolean> = _clearingNews.asStateFlow()
+    private val _newsClearResult = MutableStateFlow<StorageManager.NewsCacheClearResult?>(null)
+    val newsClearResult: StateFlow<StorageManager.NewsCacheClearResult?> = _newsClearResult.asStateFlow()
+
+    fun clearNewsCache() = viewModelScope.launch {
+        if (!_clearingNews.compareAndSet(expect=false, update=true)) return@launch
+        _newsClearResult.value = null
+        try {
+            val ctx = NewsGraph.appContext ?: error("App context unavailable")
+            _newsClearResult.value = StorageManager.clearNewsCache(ctx)
+            refreshStorage()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            _events.emit(uiText(R.string.settings_news_cache_clear_failed))
+        } finally {
+            _clearingNews.value = false
+        }
+    }
+
     private val _clearingImages = MutableStateFlow(false)
     val clearingImages: StateFlow<Boolean> = _clearingImages.asStateFlow()
     private val _imageClearResult = MutableStateFlow<StorageManager.ImageCacheClearResult?>(null)

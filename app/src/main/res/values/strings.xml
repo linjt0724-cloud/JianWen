@@ -7,4 +7,12 @@
     <string name="notif_channel_important">Important news</string>
     <string name="editorial_hot_short">Hot</string>
     <string name="editorial_more_actions">More news actions</string>
+    <string name="settings_news_cache_clear">Clear downloaded news</string>
+    <string name="settings_news_cache_clearing">Clearing downloaded news…</string>
+    <string name="settings_news_cache_confirm">Clear news</string>
+    <string name="settings_news_cache_scope">Removes unopened, unsaved articles and cached text, translations and summaries of read articles. Keeps reading history, favorites, read later, notes, highlights, subscriptions and AI settings. Reopening an article may need the internet.</string>
+    <string name="settings_news_cache_counts">Removed %1$d articles; cleared content from %2$d reading-history entries.</string>
+    <string name="settings_news_cache_freed">Measured space released: %1$s.</string>
+    <string name="settings_news_cache_measure_unavailable">News was cleared, but disk space could not be measured.</string>
+    <string name="settings_news_cache_clear_failed">Could not finish clearing news. Please try again.</string>
 </resources>

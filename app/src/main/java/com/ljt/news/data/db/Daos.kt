@@ -178,6 +178,9 @@ interface ArticleDao {
     suspend fun ftsClear()
 
     /** V0.3.1: how many rows are currently indexed (cheap sync check for conditional rebuild). */
+    @Query("INSERT INTO articles_fts(rowid,title,titleZh,feedName,summaryText,contentHtml) SELECT id,title,titleZh,feedName,summaryText,contentHtml FROM articles")
+    suspend fun ftsInsertAllArticles()
+
     @Query("SELECT COUNT(*) FROM articles_fts")
     suspend fun ftsCount(): Int
 
@@ -299,6 +302,20 @@ interface ArticleDao {
             "AND publishedAt < :threshold AND publishedAt > 0",
     )
     suspend fun deleteOlderThan(threshold: Long): Int
+
+    @Query(
+        "DELETE FROM articles WHERE favorite=0 AND readLater=0 AND COALESCE(note,'')='' " +
+            "AND COALESCE(highlightsJson,'')='' AND read=0 AND openedAt IS NULL",
+    )
+    suspend fun deleteUnopenedNewsCache(): Int
+
+    @Query(
+        "UPDATE articles SET contentHtml=NULL, translationJson=NULL, translatedAt=NULL, aiSummary=NULL, keyPoints=NULL " +
+            "WHERE favorite=0 AND readLater=0 AND COALESCE(note,'')='' AND COALESCE(highlightsJson,'')='' " +
+            "AND (read=1 OR openedAt IS NOT NULL) AND (contentHtml IS NOT NULL OR translationJson IS NOT NULL " +
+            "OR translatedAt IS NOT NULL OR aiSummary IS NOT NULL OR keyPoints IS NOT NULL)",
+    )
+    suspend fun clearOpenedNewsCache(): Int
 
     /** V0.2: clear AI translation caches for old articles */
     @Query("UPDATE articles SET translationJson = NULL, translatedAt = NULL, titleZh = NULL WHERE translatedAt IS NOT NULL AND translatedAt < :threshold")
