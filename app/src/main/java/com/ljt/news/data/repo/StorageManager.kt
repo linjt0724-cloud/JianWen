@@ -2,6 +2,8 @@ package com.ljt.news.data.repo
 
 import android.content.Context
 import coil.imageLoader
+import androidx.room.withTransaction
+import kotlinx.coroutines.CancellationException
 import com.ljt.news.NewsGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,9 +39,8 @@ object StorageManager {
 
     suspend fun stats(context: Context): StorageStats = withContext(Dispatchers.IO) {
         val dao = NewsGraph.articleDao
-        val dbFile = context.getDatabasePath("news.db")
         StorageStats(
-            dbBytes = dbFile?.length() ?: 0L,
+            dbBytes = measuredDatabaseBytes(context),
             imageCacheBytes = imageCacheSize(context),
             articleCount = dao.count(),
             favoriteCount = dao.favoriteCount(),
@@ -98,6 +99,40 @@ object StorageManager {
             return@withContext ImageCacheClearResult(ImageCacheClearStatus.FAILED)
         } ?: return@withContext ImageCacheClearResult(ImageCacheClearStatus.UNAVAILABLE)
         clearMeasuredImageCache({ cache.size }, { cache.clear() })
+    }
+
+    data class NewsCacheClearResult(val removed: Int, val retainedHistory: Int, val freedBytes: Long?, val compacted: Boolean)
+
+    private fun measuredDatabaseBytes(context: Context): Long =
+        context.getDatabasePath("news.db").let { it.length() + File(it.path + "-wal").length() }
+
+    suspend fun clearNewsCache(context: Context): NewsCacheClearResult = withContext(Dispatchers.IO) {
+        val before = measuredDatabaseBytes(context)
+        val database = NewsGraph.database
+        val dao = NewsGraph.articleDao
+        val counts = database.withTransaction {
+            val retainedHistory = dao.clearOpenedNewsCache()
+            val removed = dao.deleteUnopenedNewsCache()
+            if (removed != 0 || retainedHistory != 0) {
+                dao.ftsClear()
+                dao.ftsInsertAllArticles()
+            }
+            removed to retainedHistory
+        }
+        if (counts.first == 0 && counts.second == 0) return@withContext NewsCacheClearResult(0,0,0L,true)
+        val compacted = try {
+            val connection = database.openHelper.writableDatabase
+            connection.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+            connection.execSQL("VACUUM")
+            connection.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        NewsCacheClearResult(counts.first, counts.second,
+            if (compacted) (before - measuredDatabaseBytes(context)).coerceAtLeast(0L) else null, compacted)
     }
 
     /** Delete non-favorite articles older than [days]; days<=0 is a no-op. Returns deleted count. */

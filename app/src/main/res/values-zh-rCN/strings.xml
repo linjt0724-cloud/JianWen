@@ -5,4 +5,12 @@
     <string name="notif_channel_important">重要新闻</string>
     <string name="editorial_hot_short">微博热榜</string>
     <string name="editorial_more_actions">更多新闻操作</string>
+    <string name="settings_news_cache_clear">清理新闻数据</string>
+    <string name="settings_news_cache_clearing">正在清理新闻…</string>
+    <string name="settings_news_cache_confirm">确认清理</string>
+    <string name="settings_news_cache_scope">删除未打开且未保存的新闻，清掉已读文章的缓存正文、翻译和摘要。保留阅读历史、收藏、稍后读、笔记、高亮、订阅和 AI 设置。重新打开文章可能需要联网。</string>
+    <string name="settings_news_cache_counts">已清理 %1$d 篇新闻，另清除 %2$d 篇历史文章的缓存。</string>
+    <string name="settings_news_cache_freed">实际释放：%1$s。</string>
+    <string name="settings_news_cache_measure_unavailable">新闻已清理，但未能确认磁盘释放量。</string>
+    <string name="settings_news_cache_clear_failed">新闻清理未完成，请重试。</string>
 </resources>
