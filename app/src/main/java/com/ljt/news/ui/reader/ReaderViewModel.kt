@@ -92,7 +92,7 @@ class ReaderViewModel : ViewModel() {
         article ?: return
         val (aligned, displayHtml) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val source = article.contentHtml
-            val purified = source?.let(ReaderTailCleanup::removeFromFragment)
+            val purified = source?.let { ReaderTailCleanup.removeFromFragment(it, article.link) }
             val html = source ?: article.summaryText?.let { "<p>${it}</p>" } ?: ""
             val original = if (html.isBlank()) emptyList() else Bilingual.segment(html)
             val cleaned = if (purified != null && purified != source) Bilingual.segment(purified) else original
