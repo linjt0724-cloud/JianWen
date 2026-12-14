@@ -22,7 +22,12 @@ internal object ReaderTailCleanup {
     private val protectedTail = "h1,h2,h3,h4,h5,h6,figure,figcaption,img,blockquote,table,video,audio"
     private val plainContainers = setOf("p", "div", "ul", "ol")
 
-    private fun pruneAfterArticleEnd(doc: Document): Boolean {
+    internal fun isChinaNews(url: String): Boolean {
+        val host = runCatching { java.net.URI(url).host?.lowercase(java.util.Locale.ROOT) }.getOrNull()
+        return host in setOf("chinanews.com", "www.chinanews.com", "chinanews.com.cn", "www.chinanews.com.cn")
+    }
+
+    private fun pruneAfterArticleEnd(doc: Document, trustedPublisher: Boolean): Boolean {
         for (end in doc.select("p")) {
             val parents = end.parents()
             if (end.parent() == null || parents.none { it === doc.body() } ||
@@ -36,25 +41,31 @@ internal object ReaderTailCleanup {
                 if (part.normalName() == "ul" || part.normalName() == "ol") part.children().map { it.text().trim() }
                 else listOf(part.text().trim())
             }.filter(String::isNotBlank)
-            if (titles.size < 2 || titles.any { t -> t.length !in 6..85 || notPlainTitle.containsMatchIn(t) ||
-                    continuation.containsMatchIn(t) || t.any { it == '。' || it == '；' } }) continue
+            // The old China News extractor flattened the sidebar into plain paragraphs.
+            // There can be quoted titles, but require a sustained run with no body prose.
+            val chinaNewsLegacy = trustedPublisher && titles.size >= 5 &&
+                tail.all { it.normalName() == "p" && it.childrenSize() == 0 }
+            if (titles.size < 2 || titles.any { t ->
+                    t.length !in 6..85 || (!chinaNewsLegacy && notPlainTitle.containsMatchIn(t)) ||
+                    continuation.containsMatchIn(t) || t.any { it == '。' || it == '；' || it == ';' }
+                }) continue
             tail.forEach(Element::remove)
             return true
         }
         return false
     }
 
-    fun removeFromFragment(html: String): String {
+    fun removeFromFragment(html: String, articleUrl: String = ""): String {
         if (html.length > 350_000 || probes.none(html::contains)) return html
         return runCatching {
             val doc = Jsoup.parseBodyFragment(html)
-            if (prune(doc)) doc.outputSettings(Document.OutputSettings().prettyPrint(false)).body().html() else html
+            if (prune(doc, isChinaNews(articleUrl))) doc.outputSettings(Document.OutputSettings().prettyPrint(false)).body().html() else html
         }.getOrDefault(html)
     }
 
     /** Called before the existing lazy-page extraction, which continues to own parsing and fallback. */
-    fun prune(doc: Document): Boolean {
-        var changed = pruneAfterArticleEnd(doc)
+    fun prune(doc: Document, trustedPublisher: Boolean = false): Boolean {
+        var changed = pruneAfterArticleEnd(doc, trustedPublisher)
         for (start in doc.select(markerElements)) {
             if (start.parent() == null || start.parents().none { it === doc.body() }) continue
             if (!marker.matches(start.text().replace(space, "")) || start.select("a,img").isNotEmpty()) continue

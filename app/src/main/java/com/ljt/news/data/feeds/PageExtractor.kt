@@ -19,20 +19,30 @@ object PageExtractor {
         return try {
             val doc = Jsoup.parse(html, baseUrl)
             doc.select(BAD_TAGS).remove()
+            val publisherBody = chinaNewsBody(doc)
             ReaderTailCleanup.prune(doc)
-            extract(doc)
+            extract(doc, publisherBody)
         } catch (_: Exception) {
             null
         }
     }
 
-    private fun extract(doc: Document): String? {
+    // China News puts its site-wide recommendations next to, not inside, this body.
+    // Keep the trusted boundary even if the sidebar makes the whole page score higher.
+    private fun chinaNewsBody(doc: Document): Element? {
+        if (!ReaderTailCleanup.isChinaNews(doc.location())) return null
+        val bodies = doc.select("div.left_zw")
+        if (bodies.size != 1) return null
+        return bodies.first()?.apply { select(".adEditor, .recommend_news_wrapper").remove() }
+    }
+
+    private fun extract(doc: Document, publisherBody: Element?): String? {
         // 1) semantic candidates
         val candidates = doc.select("article, [itemprop=articleBody], div.article-body, div.article__body, " +
             "div.story-body, div.post-content, div.entry-content, main")
         var best: Element? = null
         var bestScore = 0
-        for (c in candidates + doc.body()) {
+        for (c in if (publisherBody != null) listOf(publisherBody) else candidates + doc.body()) {
             val paras = c.select("p")
             val score = paras.sumOf { it.text().length } + c.text().length / 10
             if (score > bestScore && c.text().length > 300) {
@@ -40,17 +50,17 @@ object PageExtractor {
                 best = c
             }
         }
-        val container = best ?: doc.body() ?: return null
+        val container = publisherBody ?: best ?: doc.body()
         val parts = container.select("p").map { it.text().trim() }
-            .filter { it.length >= 20 }
-        if (parts.sumOf { it.length } < 250) return null
+            .filter { if (publisherBody != null) it.isNotBlank() else it.length >= 20 }
+        if (parts.isEmpty() || (publisherBody == null && parts.sumOf { it.length } < 250)) return null
 
         // rebuild as clean minimal HTML paragraphs
         val sb = StringBuilder()
         for (p in parts.take(120)) {
             sb.append("<p>").append(p.escapeHtml()).append("</p>")
         }
-        return sb.toString().takeIf { it.isNotBlank() }
+        return sb.toString().takeIf { it.isNotBlank() }?.let { ReaderTailCleanup.removeFromFragment(it, doc.location()) }
     }
 
     private fun String.escapeHtml(): String =
