@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "channel": "stable",
+  "package": "com.ljt.news",
+  "versionCode": 21,
+  "versionName": "0.3.7",
+  "minSdk": 26,
+  "targetSdk": 35,
+  "signerSha256": "194020865174a1f7747f581ec673d1504a84e7d3d34e69e6504a8daccfc97e8c",
+  "sha256": "97118de64babd0c245aa4abebd2b97dbc12964d090f7316792872b1431a08285",
+  "sizeBytes": 13502127,
+  "commit": "e7f724e479476091479b5c86815d1b16baf37d35",
+  "previousApkSha256": "0b002a56cf8d62c68960613c1e3c68fe09a2e38be9c7946a4c37a8f7b9eb21c1",
+  "tag": "v0.3.7",
+  "releaseUrl": "https://github.com/linjt0724-cloud/JianWen/releases/tag/v0.3.7",
+  "apkUrl": "https://github.com/linjt0724-cloud/JianWen/releases/download/v0.3.7/JianWen-v0.3.7-android.apk"
+}
