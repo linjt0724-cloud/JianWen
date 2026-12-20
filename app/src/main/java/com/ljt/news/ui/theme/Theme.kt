@@ -46,6 +46,37 @@ internal val NewsLightColors = lightColorScheme(
     onErrorContainer = Color(0xFF410E0B),
 )
 
+internal val NewsSepiaColors = lightColorScheme(
+    primary = Color(0xFFA33626),
+    onPrimary = Color(0xFFFFFBF4),
+    primaryContainer = Color(0xFFEDD5C6),
+    onPrimaryContainer = Color(0xFF43160E),
+    secondary = Color(0xFF5E5445),
+    onSecondary = Color(0xFFFFFBF4),
+    secondaryContainer = Color(0xFFE5DAC4),
+    onSecondaryContainer = Color(0xFF2B241A),
+    tertiary = Color(0xFF7D4B28),
+    onTertiary = Color(0xFFFFFBF4),
+    tertiaryContainer = Color(0xFFEBDBC3),
+    onTertiaryContainer = Color(0xFF341E0E),
+    background = Color(0xFFF3EBD8),        // eye-care warm parchment
+    onBackground = Color(0xFF2A241B),
+    surface = Color(0xFFF7F0E0),
+    onSurface = Color(0xFF2A241B),
+    surfaceVariant = Color(0xFFE7DEC9),
+    onSurfaceVariant = Color(0xFF5E5445),
+    surfaceContainerLowest = Color(0xFFFAF4E6),
+    surfaceContainerLow = Color(0xFFF2EAD7),
+    surfaceContainer = Color(0xFFECE3CF),
+    surfaceContainerHigh = Color(0xFFE5DBC6),
+    surfaceContainerHighest = Color(0xFFDFD4BD),
+    outline = Color(0xFF867A68),
+    outlineVariant = Color(0xFFD2C7B2),
+    error = Color(0xFFB3261E),
+    errorContainer = Color(0xFFF6D9D5),
+    onErrorContainer = Color(0xFF410E0B),
+)
+
 internal val NewsDarkColors = darkColorScheme(
     primary = Color(0xFFE07668),           // muted vermilion for dark paper
     onPrimary = Color(0xFF3C0E08),

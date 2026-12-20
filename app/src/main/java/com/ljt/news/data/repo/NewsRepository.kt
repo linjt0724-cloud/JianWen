@@ -11,6 +11,7 @@ import com.ljt.news.data.feeds.HotList
 import com.ljt.news.data.feeds.Normalizer
 import com.ljt.news.data.feeds.RssFetcher
 import com.ljt.news.data.feeds.SourceCatalog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -20,6 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 
 data class FeedResult(val feedId: String, val ok: Boolean, val newCount: Int,
@@ -77,18 +79,20 @@ class NewsRepository(
         refreshUnlocked(feeds)
     }
 
-    private suspend fun refreshUnlocked(feeds: List<FeedEntity>): RefreshResult = coroutineScope {
-        val semaphore = Semaphore(4)
-        val now = System.currentTimeMillis()
-        val jobs = feeds.map { feed ->
-            async {
-                semaphore.withPermit {
-                    refreshWithAdapter(feed, now)
+    private suspend fun refreshUnlocked(feeds: List<FeedEntity>): RefreshResult = withContext(Dispatchers.Default) {
+        coroutineScope {
+            val semaphore = Semaphore(4)
+            val now = System.currentTimeMillis()
+            val jobs = feeds.map { feed ->
+                async {
+                    semaphore.withPermit {
+                        refreshWithAdapter(feed, now)
+                    }
                 }
             }
+            val results = jobs.awaitAll()
+            RefreshResult(results.flatMap { it.inserted }, results)
         }
-        val results = jobs.awaitAll()
-        RefreshResult(results.flatMap { it.inserted }, results)
     }
 
     /**
@@ -124,6 +128,8 @@ class NewsRepository(
                 )
             }
             insertFresh(feed, now, entities)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             feedDao.markFetched(feed.id, now, ok = false, error = e.message?.take(200))
             FeedResult(feed.id, ok = false, newCount = 0, error = e.message)
@@ -145,7 +151,7 @@ class NewsRepository(
                 source,
             )
             entries.size
-        }
+        }.onFailure { if (it is CancellationException) throw it }
 
     private suspend fun insertFresh(feed: FeedEntity, now: Long, rawEntities: List<ArticleEntity>): FeedResult {
         // Room's unique dedupKey index blocks same-key races. This additional semantic pass
@@ -197,7 +203,7 @@ class NewsRepository(
             )
             feedDao.insertIfAbsent(feed)
             feed
-        }
+        }.onFailure { if (it is CancellationException) throw it }
     }
 
     suspend fun importBuiltin(selected: List<FeedEntity>) = feedDao.upsertAll(selected)
@@ -213,14 +219,13 @@ class NewsRepository(
     suspend fun rebuildEventClusters(timeWindowMs: Long = com.ljt.news.domain.EventClusterer.DEFAULT_WINDOW_MS): Int =
         kotlinx.coroutines.withContext(Dispatchers.Default) {
             val since = System.currentTimeMillis() - timeWindowMs * 2 // 48h window for a 24h moving cluster
-            val recent = articleDao.recentArticles(since)
-            val clusters = com.ljt.news.domain.EventClusterer.cluster(recent, timeWindowMs)
+            val recent = articleDao.recentClusterRows(since)
+            val clusters = com.ljt.news.domain.EventClusterer.clusterRows(recent, timeWindowMs)
                 // V0.3.2 P2: ≥2 different sources OR same-source consecutive reports (≥3) only.
                 // A single source with two articles is NOT an event anymore.
                 .filter { com.ljt.news.domain.EventClusterer.isEvent(it) }
             val dao = eventClusterDao ?: return@withContext 0
-            dao.clear()
-            dao.insertAll(
+            dao.replaceAll(
                 clusters.map { c ->
                     com.ljt.news.data.db.EventClusterEntity(
                         title = c.title,
@@ -245,11 +250,7 @@ class NewsRepository(
         val count = articleDao.count()
         if (count == 0) return
         if (articleDao.ftsCount() == count) return // already in sync — incremental path handles the rest
-        val rows = articleDao.ftsRows()
-        articleDao.ftsClear()
-        rows.forEach { r ->
-            articleDao.ftsInsert(r.id, r.title, r.titleZh, r.feedName, r.summaryText, r.contentHtml)
-        }
+        articleDao.rebuildFts()
     }
 
     private fun sha256(s: String): String =

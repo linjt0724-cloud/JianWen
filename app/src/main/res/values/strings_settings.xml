@@ -179,4 +179,5 @@
     <string name="settings_update_android">The new version requires a newer Android version.</string>
     <string name="settings_update_invalid">The update could not be verified. Your app was not changed.</string>
     <string name="settings_update_unavailable">No update information available. Try again later.</string>
+    <string name="settings_reading_theme_sepia">Eye-care</string>
 </resources>

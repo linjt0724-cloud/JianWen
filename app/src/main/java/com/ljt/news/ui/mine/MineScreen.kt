@@ -22,8 +22,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.annotation.StringRes
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,11 +69,11 @@ class MineViewModel : ViewModel() {
 
     private val section = MutableStateFlow(Section.FAVORITES)
 
-    // V0.3.1: all lists surface the light projection
-    private val favorites = NewsGraph.articleDao.observeFavorites().map { list -> list.map { ArticleListRow.from(it) } }
-    private val readLater = NewsGraph.articleDao.observeReadLater().map { list -> list.map { ArticleListRow.from(it) } }
-    private val history = NewsGraph.articleDao.observeHistory().map { list -> list.map { ArticleListRow.from(it) } }
-    private val noted = NewsGraph.articleDao.observeNoted().map { list -> list.map { ArticleListRow.from(it) } }
+    // V0.3.1 / v0.4.0: query light list projection directly in SQL (no contentHtml/translationJson load)
+    private val favorites = NewsGraph.articleDao.observeFavoritesList()
+    private val readLater = NewsGraph.articleDao.observeReadLaterList()
+    private val history = NewsGraph.articleDao.observeHistoryList()
+    private val noted = NewsGraph.articleDao.observeNotedList()
 
     val items: StateFlow<List<ArticleListRow>> = combine(
         section, favorites, readLater, history, noted,
@@ -125,9 +125,9 @@ class MineViewModel : ViewModel() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MineScreen(onOpenArticle: (Long) -> Unit, viewModel: MineViewModel = viewModel()) {
-    val current by viewModel.current.collectAsState()
-    val items by viewModel.items.collectAsState()
-    val cards by viewModel.cards.collectAsState()
+    val current by viewModel.current.collectAsStateWithLifecycle()
+    val items by viewModel.items.collectAsStateWithLifecycle()
+    val cards by viewModel.cards.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_mine)) }) },

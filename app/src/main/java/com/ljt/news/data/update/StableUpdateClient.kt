@@ -8,6 +8,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -32,7 +33,7 @@ internal object StableUpdateClient {
     suspend fun check(installed: StableUpdate.Installed): StableUpdate.Result = withContext(Dispatchers.IO) {
         if (!StableUpdate.isStable(installed)) return@withContext StableUpdate.Result.Unsupported
         try {
-            val conn = URL(StableUpdate.MANIFEST_URL).openConnection() as HttpURLConnection
+            val conn = URL(StableUpdate.MANIFEST_URL).openConnection() as HttpsURLConnection
             try {
                 conn.connectTimeout = 5_000
                 conn.readTimeout = 5_000
@@ -64,6 +65,8 @@ internal object StableUpdateClient {
                 conn.disconnect()
             }
         } catch (_: IOException) {
+            StableUpdate.Result.NotAvailable
+        } catch (_: SecurityException) {
             StableUpdate.Result.NotAvailable
         }
     }

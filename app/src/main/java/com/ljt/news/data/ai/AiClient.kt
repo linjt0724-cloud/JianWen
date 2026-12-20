@@ -7,6 +7,7 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import retrofit2.HttpException
 import retrofit2.Retrofit
@@ -76,9 +77,6 @@ class AiClient(
         isLenient = true
     }
 
-    private val normalizedBaseUrl = normalizeBaseUrl(baseUrl)
-    private val isOpenRouter = forceOpenRouterHeaders || normalizedBaseUrl.contains("openrouter.ai", ignoreCase = true)
-
     private val api: ChatTransport = transport ?: defaultTransport(baseUrl, apiKey, forceOpenRouterHeaders)
 
     /**
@@ -106,6 +104,8 @@ class AiClient(
                 val text = resp.choices.firstOrNull()?.message?.content?.trim().orEmpty()
                 // V0.3.6: language-neutral marker (never shown raw — see AiError.from).
                 if (text.isEmpty()) Result.failure(Exception(AiError.MARKER_EMPTY_RESPONSE)) else Result.success(text)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -129,31 +129,40 @@ class AiClient(
     }
 
     private fun defaultTransport(baseUrl: String, apiKey: String, forceOpenRouter: Boolean): ChatTransport {
-        val normalized = normalizeBaseUrl(baseUrl)
-        val openRouter = forceOpenRouter || normalized.contains("openrouter.ai", ignoreCase = true)
-        val retrofitApi = Retrofit.Builder()
-            .baseUrl(normalized)
-            .client(
-                OkHttpClient.Builder()
-                    .connectTimeout(20, TimeUnit.SECONDS)
-                    .readTimeout(180, TimeUnit.SECONDS)
-                    .writeTimeout(30, TimeUnit.SECONDS)
-                    .callTimeout(180, TimeUnit.SECONDS)
-                    .addInterceptor(AuthInterceptor(apiKey, openRouter))
-                    .build(),
-            )
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
-            .create(ChatCompletionsApi::class.java)
+        val delegate by lazy {
+            val normalized = normalizeBaseUrl(baseUrl)
+            val openRouter = forceOpenRouter || normalized.contains("openrouter.ai", ignoreCase = true)
+            Retrofit.Builder()
+                .baseUrl(normalized)
+                .client(
+                    baseClient.newBuilder()
+                        .addInterceptor(AuthInterceptor(apiKey, openRouter))
+                        .build(),
+                )
+                .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+                .build()
+                .create(ChatCompletionsApi::class.java)
+        }
         return object : ChatTransport {
-            override suspend fun chat(request: ChatRequest): ChatResponse = retrofitApi.chat(request)
+            override suspend fun chat(request: ChatRequest): ChatResponse = delegate.chat(request)
         }
     }
 
     companion object {
+        private val baseClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(180, TimeUnit.SECONDS)
+                .writeTimeout(30, TimeUnit.SECONDS)
+                .callTimeout(180, TimeUnit.SECONDS)
+                .build()
+        }
+
         fun normalizeBaseUrl(url: String): String {
             var u = url.trim().trimEnd('/')
-            if (!u.startsWith("http")) u = "https://$u"
+            if (!u.startsWith("http://", ignoreCase = true) && !u.startsWith("https://", ignoreCase = true)) {
+                u = "https://$u"
+            }
             // user may paste the full endpoint; strip so Retrofit appends "chat/completions"
             u = u.removeSuffix("/chat/completions")
             return "$u/"
@@ -170,8 +179,12 @@ class AiClient(
             apiKey: String,
             isOpenRouter: Boolean,
         ): okhttp3.Request.Builder = builder.apply {
-            if (apiKey.isNotBlank()) {
-                header("Authorization", "Bearer $apiKey")
+            val key = apiKey.trim()
+            if (key.isNotEmpty()) {
+                if (key.any { it !in '\u0021'..'\u007E' }) {
+                    throw IllegalStateException(AiError.MARKER_NOT_CONFIGURED)
+                }
+                header("Authorization", "Bearer $key")
             }
             if (isOpenRouter) {
                 // OpenRouter recommends these headers for free-tier routing/quotas.

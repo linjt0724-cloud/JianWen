@@ -14,8 +14,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -28,20 +28,18 @@ import com.ljt.news.R
 import com.ljt.news.data.db.ArticleListRow
 import com.ljt.news.ui.home.ArticleCard
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 class SavedViewModel : ViewModel() {
-    /** V0.3.1: light projection for the favorites list. */
-    val favorites = NewsGraph.articleDao.observeFavorites()
-        .map { list -> list.map { ArticleListRow.from(it) } }
+    /** V0.3.1 / v0.4.0: light projection queried directly in SQL for the favorites list. */
+    val favorites = NewsGraph.articleDao.observeFavoritesList()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SavedScreen(onOpenArticle: (Long) -> Unit, viewModel: SavedViewModel = viewModel()) {
-    val favorites by viewModel.favorites.collectAsState()
+    val favorites by viewModel.favorites.collectAsStateWithLifecycle()
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_favorites)) }) },
     ) { padding ->

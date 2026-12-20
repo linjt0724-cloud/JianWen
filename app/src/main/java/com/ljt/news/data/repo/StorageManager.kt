@@ -1,11 +1,14 @@
 package com.ljt.news.data.repo
 
 import android.content.Context
-import coil.imageLoader
 import androidx.room.withTransaction
-import kotlinx.coroutines.CancellationException
+import coil.annotation.ExperimentalCoilApi
+import coil.imageLoader
 import com.ljt.news.NewsGraph
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -24,6 +27,9 @@ data class StorageStats(
  */
 object StorageManager {
 
+    private val dbMaintenanceMutex = Mutex()
+    private val imageCacheMutex = Mutex()
+
     data class Retention(val days: Int) // 0 = keep all
 
     val RETENTION_OPTIONS = listOf(0, 30, 90, 180)
@@ -38,18 +44,19 @@ object StorageManager {
         if (days == 0) com.ljt.news.R.string.storage_retention_all else com.ljt.news.R.string.storage_retention_days
 
     suspend fun stats(context: Context): StorageStats = withContext(Dispatchers.IO) {
-        val dao = NewsGraph.articleDao
+        val agg = NewsGraph.articleDao.storageAggregate()
         StorageStats(
             dbBytes = measuredDatabaseBytes(context),
             imageCacheBytes = imageCacheSize(context),
-            articleCount = dao.count(),
-            favoriteCount = dao.favoriteCount(),
-            translatedCount = dao.translatedCount(),
-            summarizedCount = dao.summarizedCount(),
-            textBytes = dao.textBytes(),
+            articleCount = agg.articleCount,
+            favoriteCount = agg.favoriteCount,
+            translatedCount = agg.translatedCount,
+            summarizedCount = agg.summarizedCount,
+            textBytes = agg.textBytes,
         )
     }
 
+    @OptIn(ExperimentalCoilApi::class)
     fun imageCacheSize(context: Context): Long = try {
         context.imageLoader.diskCache?.size ?: 0L
     } catch (_: Exception) {
@@ -90,62 +97,98 @@ object StorageManager {
         }
     }
 
+    @OptIn(ExperimentalCoilApi::class)
     suspend fun clearImageCache(context: Context): ImageCacheClearResult = withContext(Dispatchers.IO) {
-        val cache = try {
-            context.imageLoader.diskCache
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return@withContext ImageCacheClearResult(ImageCacheClearStatus.FAILED)
-        } ?: return@withContext ImageCacheClearResult(ImageCacheClearStatus.UNAVAILABLE)
-        clearMeasuredImageCache({ cache.size }, { cache.clear() })
+        imageCacheMutex.withLock {
+            val cache = try {
+                context.imageLoader.diskCache
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@withLock ImageCacheClearResult(ImageCacheClearStatus.FAILED)
+            } ?: return@withLock ImageCacheClearResult(ImageCacheClearStatus.UNAVAILABLE)
+            clearMeasuredImageCache({ cache.size }, { cache.clear() })
+        }
     }
 
     data class NewsCacheClearResult(val removed: Int, val retainedHistory: Int, val freedBytes: Long?, val compacted: Boolean)
 
-    private fun measuredDatabaseBytes(context: Context): Long =
-        context.getDatabasePath("news.db").let { it.length() + File(it.path + "-wal").length() }
+    private fun measuredDatabaseBytes(context: Context): Long = runCatching {
+        context.getDatabasePath("news.db").let {
+            it.length() + File(it.path + "-wal").length() + File(it.path + "-shm").length()
+        }
+    }.getOrDefault(0L)
 
     suspend fun clearNewsCache(context: Context): NewsCacheClearResult = withContext(Dispatchers.IO) {
-        val before = measuredDatabaseBytes(context)
-        val database = NewsGraph.database
-        val dao = NewsGraph.articleDao
-        val counts = database.withTransaction {
-            val retainedHistory = dao.clearOpenedNewsCache()
-            val removed = dao.deleteUnopenedNewsCache()
-            if (removed != 0 || retainedHistory != 0) {
-                dao.ftsClear()
-                dao.ftsInsertAllArticles()
+        dbMaintenanceMutex.withLock {
+            val before = measuredDatabaseBytes(context)
+            val database = NewsGraph.database
+            val dao = NewsGraph.articleDao
+            val counts = database.withTransaction {
+                val retainedHistory = dao.clearOpenedNewsCache()
+                val removed = dao.deleteUnopenedNewsCache()
+                if (removed != 0 || retainedHistory != 0) {
+                    dao.rebuildFts()
+                }
+                removed to retainedHistory
             }
-            removed to retainedHistory
+            if (counts.first == 0 && counts.second == 0) return@withLock NewsCacheClearResult(0, 0, 0L, true)
+            val compacted = try {
+                val connection = database.openHelper.writableDatabase
+                val preIdle = connection.query("PRAGMA wal_checkpoint(TRUNCATE)").use {
+                    it.moveToFirst() && it.getInt(0) == 0
+                }
+                connection.execSQL("VACUUM")
+                val postIdle = connection.query("PRAGMA wal_checkpoint(TRUNCATE)").use {
+                    it.moveToFirst() && it.getInt(0) == 0
+                }
+                preIdle && postIdle
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            NewsCacheClearResult(
+                counts.first,
+                counts.second,
+                if (compacted) (before - measuredDatabaseBytes(context)).coerceAtLeast(0L) else null,
+                compacted,
+            )
         }
-        if (counts.first == 0 && counts.second == 0) return@withContext NewsCacheClearResult(0,0,0L,true)
-        val compacted = try {
-            val connection = database.openHelper.writableDatabase
-            connection.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
-            connection.execSQL("VACUUM")
-            connection.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
-        }
-        NewsCacheClearResult(counts.first, counts.second,
-            if (compacted) (before - measuredDatabaseBytes(context)).coerceAtLeast(0L) else null, compacted)
     }
 
     /** Delete non-favorite articles older than [days]; days<=0 is a no-op. Returns deleted count. */
     suspend fun applyRetention(days: Int): Int {
         if (days <= 0) return 0
-        val threshold = System.currentTimeMillis() - days.toLong() * 24L * 3_600_000L
-        return NewsGraph.articleDao.deleteOlderThan(threshold)
+        return withContext(Dispatchers.IO) {
+            dbMaintenanceMutex.withLock {
+                val threshold = System.currentTimeMillis() - days.toLong() * 24L * 3_600_000L
+                val database = NewsGraph.database
+                val dao = NewsGraph.articleDao
+                database.withTransaction {
+                    val deleted = dao.deleteOlderThan(threshold)
+                    if (deleted > 0) dao.rebuildFts()
+                    deleted
+                }
+            }
+        }
     }
 
-    /** Clear AI translation caches older than threshold; summaries/keeps favorites untouched rows-wise. */
+    /** Clear AI translation caches older than threshold; days<=0 is a no-op. */
     suspend fun clearOldTranslationCaches(days: Int): Int {
-        val threshold = System.currentTimeMillis() - days.toLong() * 24L * 3_600_000L
-        return NewsGraph.articleDao.clearOldTranslations(threshold)
+        if (days <= 0) return 0
+        return withContext(Dispatchers.IO) {
+            dbMaintenanceMutex.withLock {
+                val threshold = System.currentTimeMillis() - days.toLong() * 24L * 3_600_000L
+                val database = NewsGraph.database
+                val dao = NewsGraph.articleDao
+                database.withTransaction {
+                    val updated = dao.clearOldTranslations(threshold)
+                    if (updated > 0) dao.rebuildFts()
+                    updated
+                }
+            }
+        }
     }
 
     fun formatBytes(bytes: Long): String = when {

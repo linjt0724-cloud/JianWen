@@ -17,8 +17,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,10 +32,12 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -188,15 +191,18 @@ fun BriefScreen(
     onOpenHistory: () -> Unit = {},
     viewModel: BriefViewModel = viewModel(),
 ) {
-    val state by viewModel.state.collectAsState()
-    val latest by viewModel.latest.collectAsState()
-    val latestWeekly by viewModel.latestWeekly.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val latest by viewModel.latest.collectAsStateWithLifecycle()
+    val latestWeekly by viewModel.latestWeekly.collectAsStateWithLifecycle()
     var showWeekly by androidx.compose.runtime.remember { mutableStateOf(false) }
     // V0.3.1 fix: SnackbarHostState must survive recomposition, and the ViewModel's
     // events (e.g. "AI 简报失败，已生成规则简报") must actually be collected.
     val snackbarHost = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
     val context = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    val scope = rememberCoroutineScope()
+    val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+    var sharingImage by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(viewModel) {
         viewModel.events.collect { snackbarHost.showSnackbar(it.resolve(context)) }
     }
     val currentBrief = if (showWeekly) latestWeekly else latest
@@ -224,6 +230,40 @@ fun BriefScreen(
                             currentBrief.content,
                         )
                         val shareTitle = stringResource(R.string.brief_share_title)
+                        val shareImageAction = stringResource(R.string.brief_share_image_action)
+                        val shareImageFailed = stringResource(R.string.brief_share_image_failed)
+                        val shareFooter = stringResource(R.string.brief_share_image_footer)
+                        val appName = stringResource(R.string.app_name)
+                        val cardTitle = if (showWeekly) stringResource(R.string.brief_title_weekly) else stringResource(R.string.brief_title_daily)
+                        androidx.compose.material3.IconButton(
+                            enabled = !sharingImage,
+                            onClick = {
+                                if (sharingImage) return@IconButton
+                                sharingImage = true
+                                val data = BriefShareCardFormatter.build(
+                                    appName = appName,
+                                    title = cardTitle,
+                                    dateLabel = currentBrief.date,
+                                    rawMarkdown = currentBrief.content,
+                                    footer = shareFooter,
+                                )
+                                scope.launch {
+                                    try {
+                                        val file = BriefShareImageRenderer.renderToCacheFile(context, data, darkTheme)
+                                        BriefShareImageRenderer.shareImageFile(context, file, shareTitle)
+                                    } catch (_: Exception) {
+                                        snackbarHost.showSnackbar(shareImageFailed)
+                                    } finally {
+                                        sharingImage = false
+                                    }
+                                }
+                            },
+                        ) {
+                            androidx.compose.material3.Icon(
+                                Icons.Filled.Image,
+                                contentDescription = shareImageAction,
+                            )
+                        }
                         androidx.compose.material3.IconButton(onClick = {
                             val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -340,8 +380,8 @@ fun BriefHistoryScreen(
     onBack: () -> Unit,
     viewModel: BriefViewModel = viewModel(),
 ) {
-    val history by viewModel.history.collectAsState()
-    val fmt = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+    val history by viewModel.history.collectAsStateWithLifecycle()
+    val fmt = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()) }
 
     Scaffold(
         topBar = {
@@ -350,7 +390,7 @@ fun BriefHistoryScreen(
                 navigationIcon = {
                     androidx.compose.material3.IconButton(onClick = onBack) {
                         androidx.compose.material3.Icon(
-                            androidx.compose.material.icons.Icons.Filled.ArrowBack,
+                            androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back),
                         )
                     }
@@ -417,9 +457,9 @@ fun BriefHistoryDetailScreen(
     historyId: Long,
     onBack: () -> Unit,
 ) {
-    val item by NewsGraph.briefHistoryDao.observeById(historyId)
-        .collectAsState(initial = null)
-    val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+    val itemFlow = remember(historyId) { NewsGraph.briefHistoryDao.observeById(historyId) }
+    val item by itemFlow.collectAsStateWithLifecycle(initialValue = null)
+    val fmt = remember { java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()) }
 
     Scaffold(
         topBar = {
@@ -428,7 +468,7 @@ fun BriefHistoryDetailScreen(
                 navigationIcon = {
                     androidx.compose.material3.IconButton(onClick = onBack) {
                         androidx.compose.material3.Icon(
-                            androidx.compose.material.icons.Icons.Filled.ArrowBack,
+                            androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back),
                         )
                     }

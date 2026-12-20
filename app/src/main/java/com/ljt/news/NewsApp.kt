@@ -2,6 +2,7 @@ package com.ljt.news
 
 import android.app.Application
 import android.content.Context
+import android.util.Log
 import com.ljt.news.data.i18n.AiOutputLanguage
 import com.ljt.news.data.ai.AiRepository
 import com.ljt.news.data.db.AppDatabase
@@ -9,12 +10,16 @@ import com.ljt.news.data.feeds.SourceCatalog
 import com.ljt.news.data.repo.NewsRepository
 import com.ljt.news.data.repo.SettingsRepository
 import com.ljt.news.work.RefreshWorker
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Tiny service locator (DEC-003: constructor injection, no DI framework). */
 object NewsGraph {
@@ -60,11 +65,17 @@ object NewsGraph {
      */
     suspend fun ensureCatalogSynced(): SourceCatalog.Result? {
         val ctx = appContext ?: return null
-        val result = runCatching {
-            if (!settingsRepository.onboarded.first()) return@runCatching null
-            val text = ctx.assets.open("builtin_feeds.json").bufferedReader().use { it.readText() }
-            newsRepository.reconcileBuiltinCatalog(text)
-        }.getOrNull()
+        val result = try {
+            withContext(Dispatchers.IO) {
+                if (!settingsRepository.onboarded.first()) return@withContext null
+                val text = ctx.assets.open("builtin_feeds.json").bufferedReader().use { it.readText() }
+                newsRepository.reconcileBuiltinCatalog(text)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
         _catalogReady.value = true
         return result
     }
@@ -115,12 +126,25 @@ object NewsGraph {
         // Title translation always targets 简体中文 — the resolution above only governs
         // newly generated editorial content, not the translation feature (任务书 §23).
         val repo = AiRepository(provider, articleDao, AiOutputLanguage.CHINESE)
-        val untranslated = articleDao.untranslatedTitles(limit)
-        if (untranslated.isNotEmpty()) runCatching { repo.translateTitles(untranslated) }
+        val untranslated = articleDao.untranslatedTitleRows(limit)
+        if (untranslated.isNotEmpty()) {
+            try {
+                repo.translateTitleRows(untranslated)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
     }
 }
 
 class NewsApp : Application() {
+    private val appScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, t ->
+            Log.e("NewsApp", "Startup failed", t)
+        },
+    )
+
     override fun onCreate() {
         super.onCreate()
         // V0.3.1: global crash capture — persist stack traces to internal storage so any
@@ -131,7 +155,11 @@ class NewsApp : Application() {
         // V0.3.1: single ordered startup job — reconcile catalog FIRST (gates first refresh),
         // then conditional FTS sync, then restore the periodic schedule. No more three
         // unrelated GlobalScope coroutines racing the home screen's initial refresh.
-        GlobalScope.launch(Dispatchers.Default) {
+        appScope.launch {
+            if (SettingsRepository.readMirroredLanguage(this@NewsApp) == null) {
+                val lang = NewsGraph.settingsRepository.appLanguageOnce()
+                SettingsRepository.writeMirroredLanguage(this@NewsApp, lang)
+            }
             NewsGraph.ensureCatalogSynced()
             NewsGraph.newsRepository.reindexSearch()
             val interval = NewsGraph.settingsRepository.refreshIntervalMin.first()

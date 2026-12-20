@@ -1,5 +1,6 @@
 package com.ljt.news.data.ai
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 /**
@@ -42,6 +43,8 @@ suspend fun runIncrementalTranslation(
         val chunk = idxChunk.map { paragraphs[it] }
         val zh = try {
             translateChunk(chunk)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             onProgress(merged.toMap()) // persist what we have so far, then fail
             return Result.failure(e)

@@ -17,8 +17,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -28,26 +28,23 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ljt.news.NewsGraph
 import com.ljt.news.R
-import com.ljt.news.data.db.ArticleEntity
 import com.ljt.news.data.db.ArticleListRow
 import com.ljt.news.ui.home.ArticleCard
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** V0.2.3: reading history — articles ordered by last open time.
  *  V0.3.1: exposed as the light list projection (no content/translation payloads). */
 class HistoryViewModel : ViewModel() {
-    val items: StateFlow<List<ArticleListRow>> = NewsGraph.articleDao.observeHistory()
-        .map { list -> list.map { ArticleListRow.from(it) } }
+    val items: StateFlow<List<ArticleListRow>> = NewsGraph.articleDao.observeHistoryList()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(onOpenArticle: (Long) -> Unit, onBack: () -> Unit, viewModel: HistoryViewModel = viewModel()) {
-    val items by viewModel.items.collectAsState()
+    val items by viewModel.items.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {

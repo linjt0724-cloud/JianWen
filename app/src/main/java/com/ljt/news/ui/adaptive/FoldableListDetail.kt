@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -147,7 +148,7 @@ fun FoldableListDetail(
                 }
             }
         } else {
-            SinglePane(selectedId, reducedMotion, backProgress.value, list, detail)
+            SinglePane(selectedId, reducedMotion, { backProgress.value }, list, detail)
         }
     }
 }
@@ -156,7 +157,7 @@ fun FoldableListDetail(
 private fun SinglePane(
     selectedId: Long?,
     reducedMotion: Boolean,
-    backProgress: Float,
+    backProgressProvider: () -> Float,
     list: @Composable () -> Unit,
     detail: @Composable (articleId: Long, twoPane: Boolean) -> Unit,
 ) {
@@ -166,8 +167,9 @@ private fun SinglePane(
     val visibleState = remember { MutableTransitionState(readerOpen) }
     visibleState.targetState = readerOpen
     val readerAnimating = !visibleState.isIdle
+    val isBackIdle by remember(backProgressProvider) { derivedStateOf { backProgressProvider() == 0f } }
     // While the reader fully covers the list, skip drawing it and hide it from TalkBack.
-    val listCovered = readerOpen && backProgress == 0f && !readerAnimating
+    val listCovered = readerOpen && isBackIdle && !readerAnimating
 
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -193,8 +195,9 @@ private fun SinglePane(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        translationX = backProgress * size.width * 0.35f
-                        alpha = 1f - 0.2f * backProgress
+                        val p = backProgressProvider()
+                        translationX = p * size.width * 0.35f
+                        alpha = 1f - 0.2f * p
                     }
                     .background(MaterialTheme.colorScheme.background)
                     .testTag(FoldTestTags.READER_LAYER),

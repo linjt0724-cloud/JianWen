@@ -71,7 +71,8 @@ object AdaptiveLayoutPolicy {
             if (list >= LIST_MIN_DP && detail >= DETAIL_MIN_DP) {
                 return PaneSpec(PaneMode.LIST_DETAIL, list, gap, detail, alignedToFold = true)
             }
-            if (fold.separating) {
+            val intersects = fold.endDp > 0f && fold.startDp < availableWidthDp
+            if (fold.separating && intersects) {
                 // A half-open / hinged device whose crease cannot host the split: never put
                 // reading content across it — fall back to one pane on the larger side.
                 return single(availableWidthDp)

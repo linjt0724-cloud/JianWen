@@ -6,8 +6,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,12 +17,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
@@ -53,8 +49,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -69,7 +65,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -79,9 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ljt.news.R
 import com.ljt.news.data.db.ArticleListRow
-import kotlinx.coroutines.flow.collect
 import com.ljt.news.data.repo.NewsRepository
-import com.ljt.news.domain.HomeCategoryLogic
 import com.ljt.news.ui.adaptive.HomeFoldableBridge
 import com.ljt.news.ui.adaptive.rememberBridgedChannelListState
 import com.ljt.news.ui.adaptive.leftPaneChannelSwipe
@@ -101,11 +94,11 @@ fun HomeScreen(
     foldableBridge: HomeFoldableBridge? = null,
     viewModel: HomeViewModel = viewModel(),
 ) {
-    val state by viewModel.state.collectAsState()
-    val hot by viewModel.hot.collectAsState()
-    val hotZhihu by viewModel.hotZhihu.collectAsState()
-    val clusters by viewModel.clusters.collectAsState()
-    val savedOrder by viewModel.tabs.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val hot by viewModel.hot.collectAsStateWithLifecycle()
+    val hotZhihu by viewModel.hotZhihu.collectAsStateWithLifecycle()
+    val clusters by viewModel.clusters.collectAsStateWithLifecycle()
+    val savedOrder by viewModel.tabs.collectAsStateWithLifecycle()
     // V0.2.3: dynamic tab order — all/hot pinned, then user order, then remaining defaults
     val tabs = savedOrder.ifEmpty { HOME_TABS }
     val activeTab = state.category.takeIf { it in tabs } ?: tabs.first()
@@ -122,7 +115,7 @@ fun HomeScreen(
         if (target != null && target in tabs && target != state.category) viewModel.selectCategory(target)
     }
     LaunchedEffect(tabs, state.category) {
-        if (activeTab != state.category) viewModel.selectCategory(activeTab)
+        if (activeTab != state.category) selectCategory(activeTab)
     }
     // V0.3.2 P1: refresh outcome as a transient Snackbar (3-5s auto-dismiss) instead of a
     // permanently-anchored banner; long-term per-source status lives in 设置 → 新闻源状态.
@@ -134,7 +127,7 @@ fun HomeScreen(
     // string/plural resources and those are @Composable — they cannot be resolved from inside
     // the effect coroutine.
     var pendingSummary by remember { mutableStateOf<RefreshSummary?>(null) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(viewModel) {
         viewModel.refreshEvent.collect { summary -> pendingSummary = summary }
     }
     pendingSummary?.let { summary ->
@@ -285,11 +278,15 @@ fun HomeScreen(
                 )
             androidx.compose.foundation.layout.Box(readingSurface) {
                 scrollPositions.SaveableStateProvider(activeTab) {
+                    val effectiveItemCount = if (activeTab == "hot") hot.size + hotZhihu.size else state.articles.size
+                    val itemsMatchCategory = remember(activeTab, state.category, state.articles) {
+                        activeTab == state.category &&
+                            (activeTab == "all" || activeTab == "hot" || state.articles.all { it.category == activeTab })
+                    }
                     val listState = rememberBridgedChannelListState(
                         category = activeTab,
-                        itemCount = state.articles.size,
-                        itemsMatchCategory = activeTab == state.category &&
-                            (activeTab == "all" || state.articles.all { it.category == activeTab }),
+                        itemCount = effectiveItemCount,
+                        itemsMatchCategory = itemsMatchCategory,
                         bridge = foldableBridge,
                     )
                     when {
@@ -316,7 +313,7 @@ fun HomeScreen(
                                 }
                                 val bodyOffset = if (lead == null) 0 else 1
                                 if (lead != null) {
-                                    item(key = lead.id) {
+                                    item(key = lead.id, contentType = "lead") {
                                         EditorialArticle(lead, paper, featured = true, isSelected = foldableBridge?.selectedArticleId == lead.id) { openArticle(lead.id) }
                                     }
                                 }
@@ -324,7 +321,7 @@ fun HomeScreen(
                                 // V0.3.2: events are now strict (≥2 sources or same-source consecutive ≥3),
                                 // and the home presence is a slim entry row instead of five big cards.
                                 if (state.category == "all" && clusters.isNotEmpty()) {
-                                    item(key = "clusters_hdr") {
+                                    item(key = "clusters_hdr", contentType = "cluster_header") {
                                         Row(
                                             Modifier.fillMaxWidth().padding(top = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -344,8 +341,14 @@ fun HomeScreen(
                                             )
                                         }
                                     }
-                                    items(clusters.take(3), key = { "cluster_${it.id}" }) { c ->
-                                        val srcCount = com.ljt.news.data.repo.JsonLists.decodeStrings(c.sourcesJson).size
+                                    items(
+                                        clusters.take(3),
+                                        key = { "cluster_${it.id}" },
+                                        contentType = { "cluster" },
+                                    ) { c ->
+                                        val srcCount = remember(c.sourcesJson) {
+                                            com.ljt.news.data.repo.JsonLists.decodeStrings(c.sourcesJson).size
+                                        }
                                         Row(
                                             Modifier.fillMaxWidth().clickable { onOpenEvent(c.id) }.padding(vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -369,6 +372,7 @@ fun HomeScreen(
                                 items(
                                     count = state.articles.size - bodyOffset,
                                     key = { index -> state.articles[index + bodyOffset].id },
+                                    contentType = { "article" },
                                 ) { index ->
                                     val article = state.articles[index + bodyOffset]
                                     EditorialArticle(article, paper, isSelected = foldableBridge?.selectedArticleId == article.id) { openArticle(article.id) }
@@ -452,7 +456,7 @@ private fun HotListContent(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 8.dp),
     ) {
         if (weibo.isNotEmpty()) {
-            item(key = "hdr_weibo") {
+            item(key = "hdr_weibo", contentType = "hot_header") {
                 Text(
                     stringResource(R.string.home_hot_weibo_header, weibo.size),
                     style = MaterialTheme.typography.titleSmall,
@@ -460,10 +464,10 @@ private fun HotListContent(
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
             }
-            items(weibo, key = { "w_${it.id}" }) { item -> HotRow(item, paper) }
+            items(weibo, key = { "w_${it.id}" }, contentType = { "hot_item" }) { item -> HotRow(item, paper) }
         }
         if (zhihu.isNotEmpty()) {
-            item(key = "hdr_zhihu") {
+            item(key = "hdr_zhihu", contentType = "hot_header") {
                 Text(
                     stringResource(R.string.home_hot_zhihu_header, zhihu.size),
                     style = MaterialTheme.typography.titleSmall,
@@ -471,7 +475,7 @@ private fun HotListContent(
                     modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                 )
             }
-            items(zhihu, key = { "z_${it.id}" }) { item -> HotRow(item, paper) }
+            items(zhihu, key = { "z_${it.id}" }, contentType = { "hot_item" }) { item -> HotRow(item, paper) }
         }
     }
 }

@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.ljt.news.NewsGraph
 import com.ljt.news.domain.Rules
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -38,28 +39,50 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 .toSet()
 
             // optional AI importance rating on candidates (never blocks notifications)
-            runCatching { rateCandidates(result.newArticles, keywords) }
+            var ratingMap: Map<String, Int> = emptyMap()
+            runBestEffort { ratingMap = rateCandidates(result.newArticles, keywords) }
 
             // V0.2: batch title translation for scannable home cards
-            runCatching { translateRecentTitles() }
+            runBestEffort { translateRecentTitles() }
 
             // V0.2: weibo hot search top 10 (isolated failure, never blocks news)
-            runCatching { NewsGraph.newsRepository.refreshHot() }
+            runBestEffort { NewsGraph.newsRepository.refreshHot() }
             // V0.3.0 P3: zhihu hot list rides along, equally isolated
-            runCatching { NewsGraph.newsRepository.refreshHotlist(com.ljt.news.data.feeds.HotList.SOURCE_ZHIHU) }
+            runBestEffort { NewsGraph.newsRepository.refreshHotlist(com.ljt.news.data.feeds.HotList.SOURCE_ZHIHU) }
             // V0.3.0 P6: same-event clustering rebuild (rules-only)
-            runCatching { NewsGraph.newsRepository.rebuildEventClusters() }
+            runBestEffort { NewsGraph.newsRepository.rebuildEventClusters() }
 
             if (settings.notificationsEnabled && Notifications.permissionGranted(applicationContext)) {
                 val allowedCats = settings.notifyCategories
-                val notifiable = result.newArticles.filter { it.category in allowedCats }
+                val enriched = if (ratingMap.isEmpty()) result.newArticles else {
+                    result.newArticles.map { a ->
+                        ratingMap[a.dedupKey]?.let { r -> a.copy(aiRating = r) } ?: a
+                    }
+                }
+                val notifiable = enriched.filter {
+                    it.category in allowedCats ||
+                        NotificationSelector.isTNews365(it) ||
+                        it.dedupKey in boosted ||
+                        it.aiRating == 2
+                }
                 if (notifiable.isNotEmpty()) {
                     Notifications.notifyNewArticles(applicationContext, notifiable, boosted)
                 }
             }
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             Result.retry()
+        }
+    }
+
+    private inline fun runBestEffort(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
         }
     }
 
@@ -69,9 +92,12 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         NewsGraph.translateRecentTitles(limit = 20)
     }
 
-    private suspend fun rateCandidates(newArticles: List<com.ljt.news.data.db.ArticleEntity>, keywords: List<String>) {
+    private suspend fun rateCandidates(
+        newArticles: List<com.ljt.news.data.db.ArticleEntity>,
+        keywords: List<String>,
+    ): Map<String, Int> {
         val aiConfig = NewsGraph.settingsRepository.aiConfigOnce()
-        if (!aiConfig.configured) return
+        if (!aiConfig.configured) return emptyMap()
         val now = System.currentTimeMillis()
         val candidates = Rules.pickCandidates(
             newArticles,
@@ -83,14 +109,15 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             categoryOf = { it.category },
             keywords = keywords,
         )
-        if (candidates.isEmpty()) return
+        if (candidates.isEmpty()) return emptyMap()
         val provider = com.ljt.news.data.ai.OpenAiCompatProvider(
             aiConfig.baseUrl,
             com.ljt.news.data.ai.CryptoStore.decrypt(aiConfig.keyCipher),
             aiConfig.model,
         )
         val repo = com.ljt.news.data.ai.AiRepository(provider, NewsGraph.articleDao, NewsGraph.aiOutputLanguage())
-        repo.rateBatch(candidates.map { Triple(it.dedupKey, it.title, it.summaryText.orEmpty()) })
+        val ratings = repo.rateBatch(candidates.map { Triple(it.dedupKey, it.title, it.summaryText.orEmpty()) })
+        return ratings.associate { it.key to it.rating }
     }
 
     companion object {

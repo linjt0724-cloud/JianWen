@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -28,6 +28,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -69,7 +70,7 @@ private data class Tab(val route: String, @StringRes val labelRes: Int, val icon
 // V0.3.0: 收藏 moved into 「我的」; 关注主题 got its own tab (task book §44/§86/§88)
 private val tabs = listOf(
     Tab("home", R.string.nav_home, Icons.Filled.Home),
-    Tab("subs", R.string.nav_subs, Icons.Filled.List),
+    Tab("subs", R.string.nav_subs, Icons.AutoMirrored.Filled.List),
     Tab("topics", R.string.nav_topics, Icons.Filled.Star),
     Tab("mine", R.string.nav_mine, Icons.Filled.Person),
     Tab("brief", R.string.nav_brief, Icons.Filled.Summarize),
@@ -88,11 +89,27 @@ fun AppRoot(
     val onboarded by NewsGraph.settingsRepository.onboarded
         .collectAsStateWithLifecycle(initialValue = null)
     val sessionVm: ReadingSessionViewModel = viewModel()
-    val session by sessionVm.session.collectAsStateWithLifecycle()
+    val sessionHeader by sessionVm.sessionHeader.collectAsStateWithLifecycle()
+    val selectedArticleId = sessionHeader.first
+    val sessionCategory = sessionHeader.second
 
     LaunchedEffect(initialCategory, initialArticleId) {
         if (!initialCategory.isNullOrBlank()) sessionVm.setCategory(initialCategory)
-        if (initialArticleId != null && initialArticleId > 0L) sessionVm.select(initialArticleId)
+        if (initialArticleId != null && initialArticleId > 0L) {
+            sessionVm.select(initialArticleId)
+            val route = navController.currentDestination?.route
+            if (route != null && route != "home") {
+                navigateTab(navController, "home")
+            }
+        }
+    }
+
+    LaunchedEffect(selectedArticleId) {
+        if (selectedArticleId == null) {
+            // Wait for SinglePane's 180ms exit animation before clearing the reader store.
+            delay(250L)
+        }
+        sessionVm.releaseUnusedReaderStores(selectedArticleId)
     }
 
     when (onboarded) {
@@ -109,11 +126,30 @@ fun AppRoot(
                 val paneMode = AdaptiveLayoutPolicy.mode(maxWidth.value, maxHeight.value)
                 val isTopLevel = currentRoute in tabRoutes
                 val readerCoversSinglePane =
-                    paneMode == PaneMode.SINGLE && currentRoute == "home" && session.selectedArticleId != null
+                    paneMode == PaneMode.SINGLE && currentRoute == "home" && selectedArticleId != null
 
-                if (paneMode == PaneMode.LIST_DETAIL) {
-                    Row(Modifier.fillMaxSize()) {
-                        if (isTopLevel) {
+                // Unified outer shell keeps AppNavHost at the exact same composition slot when
+                // crossing the 600dp fold/unfold threshold, preserving navigation & UI state.
+                Scaffold(
+                    bottomBar = {
+                        if (paneMode != PaneMode.LIST_DETAIL && isTopLevel && !readerCoversSinglePane) {
+                            NavigationBar(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                            ) {
+                                for (tab in tabs) {
+                                    NavigationBarItem(
+                                        selected = currentRoute == tab.route,
+                                        onClick = { navigateTab(navController, tab.route) },
+                                        icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
+                                        label = { Text(stringResource(tab.labelRes)) },
+                                    )
+                                }
+                            }
+                        }
+                    },
+                ) { padding ->
+                    Row(Modifier.fillMaxSize().padding(padding)) {
+                        if (paneMode == PaneMode.LIST_DETAIL && isTopLevel) {
                             NavigationRail(
                                 containerColor = MaterialTheme.colorScheme.surface,
                             ) {
@@ -135,38 +171,10 @@ fun AppRoot(
                                 reducedMotion = reducedMotion,
                                 fold = fold,
                                 sessionVm = sessionVm,
-                                session = session,
+                                selectedArticleId = selectedArticleId,
+                                sessionCategory = sessionCategory,
                             )
                         }
-                    }
-                } else {
-                    Scaffold(
-                        bottomBar = {
-                            if (isTopLevel && !readerCoversSinglePane) {
-                                NavigationBar(
-                                    containerColor = MaterialTheme.colorScheme.surface,
-                                ) {
-                                    for (tab in tabs) {
-                                        NavigationBarItem(
-                                            selected = currentRoute == tab.route,
-                                            onClick = { navigateTab(navController, tab.route) },
-                                            icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
-                                            label = { Text(stringResource(tab.labelRes)) },
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                    ) { padding ->
-                        AppNavHost(
-                            navController = navController,
-                            paneMode = paneMode,
-                            reducedMotion = reducedMotion,
-                            fold = fold,
-                            sessionVm = sessionVm,
-                            session = session,
-                            modifier = Modifier.padding(padding),
-                        )
                     }
                 }
             }
@@ -189,7 +197,8 @@ private fun AppNavHost(
     reducedMotion: Boolean,
     fold: com.ljt.news.ui.adaptive.WindowFold?,
     sessionVm: ReadingSessionViewModel,
-    session: com.ljt.news.ui.adaptive.ReadingSession,
+    selectedArticleId: Long?,
+    sessionCategory: String,
     modifier: Modifier = Modifier,
 ) {
     NavHost(
@@ -198,12 +207,18 @@ private fun AppNavHost(
         modifier = modifier,
     ) {
         composable("home") {
-            val foldableBridge = remember(paneMode, session.selectedArticleId, session.category, sessionVm) {
-                sessionVm.bridgeFor(paneMode = paneMode, snapshot = session)
+            val foldableBridge = remember(paneMode, selectedArticleId, sessionCategory, sessionVm) {
+                sessionVm.bridgeFor(
+                    paneMode = paneMode,
+                    snapshot = sessionVm.session.value.copy(
+                        selectedArticleId = selectedArticleId,
+                        category = sessionCategory,
+                    ),
+                )
             }
             FoldableListDetail(
                 mode = paneMode,
-                selectedId = session.selectedArticleId,
+                selectedId = selectedArticleId,
                 reducedMotion = reducedMotion,
                 fold = fold,
                 onBack = { sessionVm.back(paneMode) },
@@ -221,12 +236,15 @@ private fun AppNavHost(
                 },
                 detail = { articleId, twoPane ->
                     val owner = sessionVm.readerOwnerFor(articleId)
+                    val initialAnchor = remember(articleId, paneMode) {
+                        sessionVm.initialAnchorFor(articleId)
+                    }
                     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
                         ReaderScreen(
                             articleId = articleId,
                             onBack = { sessionVm.back(paneMode) },
                             twoPane = twoPane,
-                            initialAnchor = if (session.selectedArticleId == articleId) session.anchor else null,
+                            initialAnchor = initialAnchor,
                             onAnchorChanged = { anchor -> sessionVm.setAnchor(articleId, anchor) },
                         )
                     }

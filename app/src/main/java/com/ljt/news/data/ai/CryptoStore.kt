@@ -2,6 +2,7 @@ package com.ljt.news.data.ai
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -18,6 +19,7 @@ object CryptoStore {
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     private const val GCM_TAG_BITS = 128
 
+    @Synchronized
     private fun getOrCreateKey(): SecretKey {
         val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         (ks.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
@@ -37,17 +39,28 @@ object CryptoStore {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val iv = cipher.iv
+        check(iv.size == GCM_IV_BYTES) { "Unexpected GCM IV size: ${iv.size}" }
         val encrypted = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
         return java.util.Base64.getEncoder().encodeToString(iv + encrypted)
     }
 
     fun decrypt(encoded: String): String {
         if (encoded.isEmpty()) return ""
-        val data = java.util.Base64.getDecoder().decode(encoded)
-        val iv = data.copyOfRange(0, 12)
-        val payload = data.copyOfRange(12, data.size)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
-        return String(cipher.doFinal(payload), Charsets.UTF_8)
+        return try {
+            val data = java.util.Base64.getDecoder().decode(encoded)
+            if (data.size < GCM_IV_BYTES + GCM_TAG_BYTES) return ""
+            val iv = data.copyOfRange(0, GCM_IV_BYTES)
+            val payload = data.copyOfRange(GCM_IV_BYTES, data.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            String(cipher.doFinal(payload), Charsets.UTF_8)
+        } catch (_: GeneralSecurityException) {
+            ""
+        } catch (_: IllegalArgumentException) {
+            ""
+        }
     }
+
+    private const val GCM_IV_BYTES = 12
+    private const val GCM_TAG_BYTES = 16
 }

@@ -331,7 +331,8 @@ class HomeViewModel(private val savedState: SavedStateHandle = SavedStateHandle(
             articles = InfoFilter.applyList(m.articles, blocked),
             refreshSummary = summary,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Base("all", false, false, true, emptyList(), null))
+    }.flowOn(kotlinx.coroutines.Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Base("all", false, false, true, emptyList(), null))
 
     /** V0.3.5.1: enabled (non-hidden) sources exist — gates the "去订阅" empty state. */
     val hasSubscriptions: StateFlow<Boolean> = visibleFeedIds

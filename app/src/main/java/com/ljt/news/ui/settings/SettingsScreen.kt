@@ -699,6 +699,7 @@ private fun ProviderEditor(
 }
 
 /** V0.2.3: reader font scale + reading theme */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ReadingSection(viewModel: SettingsViewModel) {
     val fontScale by viewModel.readerFontScale.collectAsState()
@@ -722,11 +723,16 @@ private fun ReadingSection(viewModel: SettingsViewModel) {
             }
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             Text(stringResource(R.string.settings_reading_theme), style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                // Persisted values stay "system"/"light"/"dark" — only labels are localized.
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                // Persisted values stay "system"/"light"/"sepia"/"dark" — only labels are localized.
                 for ((v, labelRes) in listOf(
                     "system" to R.string.settings_reading_theme_system,
                     "light" to R.string.settings_reading_theme_light,
+                    "sepia" to R.string.settings_reading_theme_sepia,
                     "dark" to R.string.settings_reading_theme_dark,
                 )) {
                     androidx.compose.material3.FilterChip(

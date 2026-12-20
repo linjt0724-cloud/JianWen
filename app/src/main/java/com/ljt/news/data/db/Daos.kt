@@ -130,19 +130,42 @@ interface ArticleDao {
     @Query("SELECT * FROM articles WHERE favorite = 1 ORDER BY publishedAt DESC")
     fun observeFavorites(): Flow<List<ArticleEntity>>
 
+    @Query(
+        "SELECT id, feedId, feedName, category, publishedAt, title, titleZh, summaryText, imageUrl, " +
+            "read, favorite, aiRating, aiReason, guid, link, readLater, note, highlightsJson FROM articles " +
+            "WHERE favorite = 1 ORDER BY publishedAt DESC LIMIT 500",
+    )
+    fun observeFavoritesList(): Flow<List<ArticleListRow>>
+
     @Query("SELECT * FROM articles WHERE id = :id")
     fun observeById(id: Long): Flow<ArticleEntity?>
 
     @Query("SELECT * FROM articles WHERE id = :id")
     suspend fun getById(id: Long): ArticleEntity?
 
-    /** V0.3.0 P6: batch fetch for event clusters */
+    /** V0.3.0 P6: batch fetch for event clusters, chunked to stay well under SQLite's 999-param limit on API 26-29. */
     @Query("SELECT * FROM articles WHERE id IN (:ids)")
-    suspend fun getByIds(ids: List<Long>): List<ArticleEntity>
+    suspend fun getByIdsChunk(ids: List<Long>): List<ArticleEntity>
+
+    suspend fun getByIds(ids: List<Long>): List<ArticleEntity> {
+        if (ids.isEmpty()) return emptyList()
+        if (ids.size <= SQLITE_IN_CHUNK_SIZE) return getByIdsChunk(ids)
+        return ids.chunked(SQLITE_IN_CHUNK_SIZE).flatMap { getByIdsChunk(it) }
+    }
 
     /** V0.3.0 P6: candidate window for clustering (48h keeps the moving 24h window warm) */
     @Query("SELECT * FROM articles WHERE publishedAt > :since ORDER BY publishedAt DESC LIMIT 4000")
     suspend fun recentArticles(since: Long): List<ArticleEntity>
+
+    data class ClusterArticleRow(
+        val id: Long,
+        val feedName: String,
+        val title: String,
+        val publishedAt: Long,
+    )
+
+    @Query("SELECT id, feedName, title, publishedAt FROM articles WHERE publishedAt > :since ORDER BY publishedAt DESC LIMIT 4000")
+    suspend fun recentClusterRows(since: Long): List<ClusterArticleRow>
 
     @Query("UPDATE articles SET read = 1 WHERE id = :id")
     suspend fun markRead(id: Long)
@@ -154,6 +177,13 @@ interface ArticleDao {
     /** V0.2.3: most recently opened articles */
     @Query("SELECT * FROM articles WHERE openedAt IS NOT NULL ORDER BY openedAt DESC LIMIT 200")
     fun observeHistory(): Flow<List<ArticleEntity>>
+
+    @Query(
+        "SELECT id, feedId, feedName, category, publishedAt, title, titleZh, summaryText, imageUrl, " +
+            "read, favorite, aiRating, aiReason, guid, link, readLater, note, highlightsJson FROM articles " +
+            "WHERE openedAt IS NOT NULL ORDER BY openedAt DESC LIMIT 200",
+    )
+    fun observeHistoryList(): Flow<List<ArticleListRow>>
 
     /** V0.2.3: local search over title / translated title / source / summary */
     @Query(
@@ -180,6 +210,13 @@ interface ArticleDao {
     /** V0.3.1: how many rows are currently indexed (cheap sync check for conditional rebuild). */
     @Query("INSERT INTO articles_fts(rowid,title,titleZh,feedName,summaryText,contentHtml) SELECT id,title,titleZh,feedName,summaryText,contentHtml FROM articles")
     suspend fun ftsInsertAllArticles()
+
+    /** Rebuild FTS4 entirely inside SQLite in a single transaction (no heap copy of contentHtml). */
+    @Transaction
+    suspend fun rebuildFts() {
+        ftsClear()
+        ftsInsertAllArticles()
+    }
 
     @Query("SELECT COUNT(*) FROM articles_fts")
     suspend fun ftsCount(): Int
@@ -232,8 +269,22 @@ interface ArticleDao {
     @Query("SELECT * FROM articles WHERE readLater = 1 ORDER BY publishedAt DESC LIMIT 500")
     fun observeReadLater(): Flow<List<ArticleEntity>>
 
+    @Query(
+        "SELECT id, feedId, feedName, category, publishedAt, title, titleZh, summaryText, imageUrl, " +
+            "read, favorite, aiRating, aiReason, guid, link, readLater, note, highlightsJson FROM articles " +
+            "WHERE readLater = 1 ORDER BY publishedAt DESC LIMIT 500",
+    )
+    fun observeReadLaterList(): Flow<List<ArticleListRow>>
+
     @Query("SELECT * FROM articles WHERE note IS NOT NULL AND length(note) > 0 ORDER BY publishedAt DESC LIMIT 500")
     fun observeNoted(): Flow<List<ArticleEntity>>
+
+    @Query(
+        "SELECT id, feedId, feedName, category, publishedAt, title, titleZh, summaryText, imageUrl, " +
+            "read, favorite, aiRating, aiReason, guid, link, readLater, note, highlightsJson FROM articles " +
+            "WHERE note IS NOT NULL AND length(note) > 0 ORDER BY publishedAt DESC LIMIT 500",
+    )
+    fun observeNotedList(): Flow<List<ArticleListRow>>
 
     /** V0.3.0 P4: full search index snapshot (id + searchable text columns). */
     data class FtsRow(
@@ -293,6 +344,17 @@ interface ArticleDao {
     @Query("SELECT * FROM articles WHERE titleZh IS NULL AND category != 'zh' AND title NOT GLOB '*[一-龥]*' ORDER BY publishedAt DESC LIMIT :limit")
     suspend fun untranslatedTitles(limit: Int): List<ArticleEntity>
 
+    data class UntranslatedTitleRow(
+        val id: Long,
+        val category: String,
+        val feedName: String,
+        val title: String,
+        val summaryText: String?,
+    )
+
+    @Query("SELECT id, category, feedName, title, summaryText FROM articles WHERE titleZh IS NULL AND category != 'zh' AND title NOT GLOB '*[一-龥]*' ORDER BY publishedAt DESC LIMIT :limit")
+    suspend fun untranslatedTitleRows(limit: Int): List<UntranslatedTitleRow>
+
     /** V0.2: storage retention — never touches favorites; V0.3.0 P4 also protects
      *  read-later, noted and highlighted articles (user-intentionally saved data). */
     @Query(
@@ -333,13 +395,35 @@ interface ArticleDao {
     @Query("SELECT COUNT(*) FROM articles WHERE aiSummary IS NOT NULL")
     suspend fun summarizedCount(): Int
 
+    data class ArticleStorageAggregate(
+        val articleCount: Int,
+        val favoriteCount: Int,
+        val translatedCount: Int,
+        val summarizedCount: Int,
+        val textBytes: Long,
+    )
+
+    @Query(
+        "SELECT COUNT(*) AS articleCount, " +
+            "IFNULL(SUM(CASE WHEN favorite = 1 THEN 1 ELSE 0 END), 0) AS favoriteCount, " +
+            "IFNULL(SUM(CASE WHEN translationJson IS NOT NULL THEN 1 ELSE 0 END), 0) AS translatedCount, " +
+            "IFNULL(SUM(CASE WHEN aiSummary IS NOT NULL THEN 1 ELSE 0 END), 0) AS summarizedCount, " +
+            "IFNULL(SUM(length(contentHtml)), 0) + IFNULL(SUM(length(translationJson)), 0) + IFNULL(SUM(length(summaryText)), 0) AS textBytes " +
+            "FROM articles",
+    )
+    suspend fun storageAggregate(): ArticleStorageAggregate
+
     /** approximate stored text volume in bytes */
-    @Query("SELECT IFNULL(SUM(length(contentHtml)) + SUM(length(translationJson)) + SUM(length(summaryText)), 0) FROM articles")
+    @Query("SELECT IFNULL(SUM(length(contentHtml)), 0) + IFNULL(SUM(length(translationJson)), 0) + IFNULL(SUM(length(summaryText)), 0) FROM articles")
     suspend fun textBytes(): Long
 
     /** oldest article time, for stats */
     @Query("SELECT MIN(publishedAt) FROM articles WHERE publishedAt > 0")
     suspend fun oldestPublishedAt(): Long?
+
+    companion object {
+        const val SQLITE_IN_CHUNK_SIZE = 500
+    }
 }
 
 @Dao
@@ -437,6 +521,12 @@ interface EventClusterDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<EventClusterEntity>)
+
+    @Transaction
+    suspend fun replaceAll(items: List<EventClusterEntity>) {
+        clear()
+        insertAll(items)
+    }
 }
 
 @Dao

@@ -12,6 +12,7 @@ import com.ljt.news.data.feeds.PageExtractor
 import com.ljt.news.data.feeds.ReaderTailCleanup
 import com.ljt.news.data.ai.AiError
 import com.ljt.news.domain.Bilingual
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -52,13 +53,21 @@ class ReaderViewModel : ViewModel() {
     /** V0.3.1: history is recorded exactly once, when the article row actually arrives. */
     private var openedRecorded = false
 
+    private var loadJob: Job? = null
+    private var loadedArticleId: Long? = null
+
     // TTS lives with the ViewModel; released on clear / explicit stop
     private var ttsInstance: TtsManager? = null
     private val tts: TtsManager
         get() = ttsInstance ?: TtsManager(NewsGraph.appContext!!).also { ttsInstance = it }
 
     fun load(id: Long) {
-        viewModelScope.launch {
+        if (loadedArticleId == id && loadJob?.isActive == true) return
+        loadJob?.cancel()
+        loadedArticleId = id
+        fullTextTried = false
+        openedRecorded = false
+        loadJob = viewModelScope.launch {
             NewsGraph.articleDao.observeById(id).collect { article ->
                 _state.value = _state.value.copy(
                     loading = false,
@@ -326,6 +335,7 @@ class ReaderViewModel : ViewModel() {
 
     fun releaseTts() {
         ttsInstance?.release()
+        ttsInstance = null
     }
 
     override fun onCleared() {

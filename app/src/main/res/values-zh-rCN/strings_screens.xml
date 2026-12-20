@@ -35,6 +35,10 @@
     <string name="reader_msg_note_cleared">已清除备注</string>
     <string name="reader_msg_translation_done">翻译完成</string>
     <string name="reader_msg_nothing_to_read">没有可朗读的内容</string>
+    <string name="cd_reader_appearance">外观与字号</string>
+    <string name="reader_appearance_title">阅读外观</string>
+    <string name="reader_font_decrease">减小字号</string>
+    <string name="reader_font_increase">增大字号</string>
 
     <!-- ============================ 我的关注 ============================ -->
     <string name="topics_title">我的关注</string>
@@ -77,6 +81,9 @@
     <string name="brief_period_daily">今日</string>
     <string name="brief_period_weekly">7日</string>
     <string name="brief_share_title">分享简报</string>
+    <string name="brief_share_image_action">分享简报图</string>
+    <string name="brief_share_image_footer">简闻本地生成 · 离线简报卡片</string>
+    <string name="brief_share_image_failed">生成分享图失败，请重试</string>
     <string name="brief_share_body">%1$s%2$s简报 (%3$s)\n\n%4$s</string>
     <string name="brief_msg_ai_fallback">AI 简报失败，已生成规则简报</string>
 

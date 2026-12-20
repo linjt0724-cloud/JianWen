@@ -1,5 +1,6 @@
 package com.ljt.news.domain
 
+import com.ljt.news.data.db.ArticleDao
 import com.ljt.news.data.db.ArticleEntity
 
 /**
@@ -40,7 +41,17 @@ object EventClusterer {
      * Cluster articles newest-first; each article joins the newest compatible cluster
      * within [timeWindowMs] (moving window anchored at the cluster's latest article).
      */
-    fun cluster(articles: List<ArticleEntity>, timeWindowMs: Long = DEFAULT_WINDOW_MS): List<Cluster> {
+    fun cluster(articles: List<ArticleEntity>, timeWindowMs: Long = DEFAULT_WINDOW_MS): List<Cluster> =
+        clusterRows(
+            articles.map { ArticleDao.ClusterArticleRow(it.id, it.feedName, it.title, it.publishedAt) },
+            timeWindowMs,
+        )
+
+    /** Light-projection overload so clustering never loads contentHtml/translationJson into heap. */
+    fun clusterRows(
+        articles: List<ArticleDao.ClusterArticleRow>,
+        timeWindowMs: Long = DEFAULT_WINDOW_MS,
+    ): List<Cluster> {
         val ordered = articles
             .filter { it.publishedAt > 0 }
             .sortedByDescending { it.publishedAt }

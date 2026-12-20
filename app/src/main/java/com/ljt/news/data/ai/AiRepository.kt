@@ -4,6 +4,9 @@ import com.ljt.news.data.db.ArticleDao
 import com.ljt.news.data.db.ArticleEntity
 import com.ljt.news.data.i18n.AiOutputLanguage
 import com.ljt.news.domain.Bilingual
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * AI repository: summary / importance rating / daily & weekly briefs /
@@ -27,10 +30,12 @@ class AiRepository(
         if (!force && !article.aiSummary.isNullOrBlank()) {
             return Result.success(article.aiSummary!!)
         }
-        val content = listOfNotNull(
-            article.summaryText,
-            article.contentHtml?.let { com.ljt.news.data.feeds.Normalizer.htmlToText(it) },
-        ).joinToString("\n").take(4000)
+        val content = withContext(Dispatchers.Default) {
+            listOfNotNull(
+                article.summaryText,
+                article.contentHtml?.let { com.ljt.news.data.feeds.Normalizer.htmlToText(it) },
+            ).joinToString("\n").take(4000)
+        }
         if (article.title.isBlank() && content.isBlank()) {
             return Result.failure(Exception(ERR_CONTENT_TOO_SHORT))
         }
@@ -38,7 +43,7 @@ class AiRepository(
         return provider.complete(AiPrompts.summarySystem(outputLanguage), user).mapCatching { text ->
             articleDao.saveSummary(article.id, text.trim(), System.currentTimeMillis())
             text.trim()
-        }
+        }.onFailure { if (it is CancellationException) throw it }
     }
 
     // ---------- V0.3.0 P6: same-event review ----------
@@ -60,7 +65,7 @@ class AiRepository(
         return provider.complete(
             AiPrompts.eventSystem(outputLanguage),
             AiPrompts.eventUser(outputLanguage, listing),
-        ).mapCatching { it.trim() }
+        ).map { it.trim() }
     }
 
     // ---------- Importance rating (batch) ----------
@@ -73,7 +78,10 @@ class AiRepository(
             AiPrompts.ratingSystem(),
             AiPrompts.ratingUser(outputLanguage, listing),
             jsonMode = true,
-        ).getOrElse { return emptyList() }
+        ).getOrElse {
+            if (it is CancellationException) throw it
+            return emptyList()
+        }
         val parsed = AiOutputParser.parseRatings(raw)
         val validKeys = candidates.map { it.first }.toSet()
         val now = System.currentTimeMillis()
@@ -97,7 +105,13 @@ class AiRepository(
      * V0.3.6: the target language stays 简体中文 — this is the product's translation
      * feature, not UI text, and [ArticleEntity.titleZh] keeps its meaning (任务书 §23).
      */
-    suspend fun translateTitles(articles: List<ArticleEntity>): Map<Long, String> {
+    suspend fun translateTitles(articles: List<ArticleEntity>): Map<Long, String> =
+        translateTitleRows(
+            articles.map { ArticleDao.UntranslatedTitleRow(it.id, it.category, it.feedName, it.title, it.summaryText) },
+        )
+
+    /** Light-projection overload so title translation never loads contentHtml/translationJson into heap. */
+    suspend fun translateTitleRows(articles: List<ArticleDao.UntranslatedTitleRow>): Map<Long, String> {
         if (articles.isEmpty()) return emptyMap()
         val numbered = articles.mapIndexed { i, a ->
             val ctx = listOfNotNull(
@@ -108,7 +122,10 @@ class AiRepository(
             "$i|${a.id}|${a.title.take(150)}|$ctx"
         }.joinToString("\n")
         val raw = provider.complete(AiPrompts.titleLocalizeSystem(), AiPrompts.titleLocalizeUser(numbered), jsonMode = true)
-            .getOrElse { return emptyMap() }
+            .getOrElse {
+                if (it is CancellationException) throw it
+                return emptyMap()
+            }
         val zhById = AiOutputParser.parseTitleTranslations(raw)
         val validIds = articles.map { it.id }.toSet()
         val valid = zhById.filterKeys { it in validIds }
@@ -137,12 +154,17 @@ class AiRepository(
         val html = article.contentHtml ?: article.summaryText?.let { "<p>${it}</p>" }
         if (html.isNullOrBlank()) return Result.failure(Exception(ERR_NO_BODY))
 
-        val blocks = Bilingual.segment(html)
-        val paragraphs = Bilingual.translatableParagraphs(blocks)
-        if (paragraphs.isEmpty()) return Result.failure(Exception(ERR_BODY_TOO_SHORT))
-        if (Bilingual.isMostlyChinese(paragraphs.joinToString("").take(400))) {
-            return Result.failure(Exception(ERR_ALREADY_CHINESE))
+        val (paragraphs, tooShortOrChinese) = withContext(Dispatchers.Default) {
+            val blocks = Bilingual.segment(html)
+            val paras = Bilingual.translatableParagraphs(blocks)
+            val err = when {
+                paras.isEmpty() -> ERR_BODY_TOO_SHORT
+                Bilingual.isMostlyChinese(paras.joinToString("").take(400)) -> ERR_ALREADY_CHINESE
+                else -> null
+            }
+            paras to err
         }
+        if (tooShortOrChinese != null) return Result.failure(Exception(tooShortOrChinese))
 
         val result = runIncrementalTranslation(
             paragraphs = paragraphs,
@@ -178,14 +200,19 @@ class AiRepository(
         if (!force && !article.keyPoints.isNullOrBlank()) {
             return Result.success(article.keyPoints!!)
         }
-        val content = listOfNotNull(
-            article.summaryText,
-            article.contentHtml?.let { com.ljt.news.data.feeds.Normalizer.htmlToText(it) },
-        ).joinToString("\n").take(4000)
+        val content = withContext(Dispatchers.Default) {
+            listOfNotNull(
+                article.summaryText,
+                article.contentHtml?.let { com.ljt.news.data.feeds.Normalizer.htmlToText(it) },
+            ).joinToString("\n").take(4000)
+        }
         if (content.isBlank()) return Result.failure(Exception(ERR_CONTENT_TOO_SHORT))
         val user = AiPrompts.keyPointsUser(outputLanguage, article.titleZh ?: article.title, content)
         val raw = provider.complete(AiPrompts.keyPointsSystem(outputLanguage), user)
-            .getOrElse { return Result.failure(it) }
+            .getOrElse {
+                if (it is CancellationException) throw it
+                return Result.failure(it)
+            }
         articleDao.saveKeyPoints(article.id, raw.trim())
         return Result.success(raw.trim())
     }
@@ -222,7 +249,7 @@ class AiRepository(
             eventLines = if (eventLines.isEmpty()) AiPrompts.noMultiSourceEvent(outputLanguage) else eventLines.joinToString("\n"),
             articleLines = articleLines.joinToString("\n"),
         )
-        return provider.complete(AiPrompts.briefSystem(outputLanguage), user).mapCatching { it.trim() }
+        return provider.complete(AiPrompts.briefSystem(outputLanguage), user).map { it.trim() }
     }
 
     // ---------- V0.2: weekly brief ----------
@@ -249,7 +276,7 @@ class AiRepository(
         return provider.complete(
             AiPrompts.weeklySystem(outputLanguage),
             AiPrompts.weeklyBriefUser(outputLanguage, cats, topicLine, listing),
-        ).mapCatching { it.trim() }
+        ).map { it.trim() }
     }
 
     companion object {

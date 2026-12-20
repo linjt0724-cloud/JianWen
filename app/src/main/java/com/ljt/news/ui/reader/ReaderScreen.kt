@@ -15,15 +15,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -33,18 +34,20 @@ import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -58,12 +61,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -91,7 +95,9 @@ import com.ljt.news.ui.adaptive.ReadingAnchor
 import com.ljt.news.ui.adaptive.ReadingAnchorMath
 import com.ljt.news.ui.theme.NewsDarkColors
 import com.ljt.news.ui.theme.NewsLightColors
+import com.ljt.news.ui.theme.NewsSepiaColors
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,37 +109,43 @@ fun ReaderScreen(
     onAnchorChanged: (ReadingAnchor) -> Unit = {},
     viewModel: ReaderViewModel = viewModel(),
 ) {
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     var showNote by remember { mutableStateOf(false) }
+    var showAppearance by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     // V0.2.3: reader-only font scale & theme override
-    val fontScale by com.ljt.news.NewsGraph.settingsRepository.readerFontScale.collectAsState(initial = 1)
-    val readerThemePref by com.ljt.news.NewsGraph.settingsRepository.readerTheme.collectAsState(initial = "system")
+    val fontScale by com.ljt.news.NewsGraph.settingsRepository.readerFontScale.collectAsStateWithLifecycle(initialValue = ReaderAppearance.FONT_SCALE_DEFAULT)
+    val readerThemePref by com.ljt.news.NewsGraph.settingsRepository.readerTheme.collectAsStateWithLifecycle(initialValue = ReaderThemeOption.SYSTEM.storageKey)
+    val themeOption = ReaderAppearance.themeFromStorage(readerThemePref)
     val sysDark = androidx.compose.foundation.isSystemInDarkTheme()
-    val scheme = when {
-        readerThemePref == "system" || readerThemePref == "dark" == sysDark -> MaterialTheme.colorScheme
-        readerThemePref == "dark" -> NewsDarkColors
-        else -> NewsLightColors
+    val scheme = when (themeOption) {
+        ReaderThemeOption.SYSTEM -> MaterialTheme.colorScheme
+        ReaderThemeOption.LIGHT -> if (!sysDark) MaterialTheme.colorScheme else NewsLightColors
+        ReaderThemeOption.SEPIA -> NewsSepiaColors
+        ReaderThemeOption.DARK -> if (sysDark) MaterialTheme.colorScheme else NewsDarkColors
     }
-    val factor = when (fontScale) { 0 -> 0.875f; 2 -> 1.15f; else -> 1f }
+    val factor = ReaderAppearance.fontScaleFactor(fontScale)
     val base = MaterialTheme.typography
-    val scaledTypography = if (factor == 1f) base else base.copy(
-        headlineSmall = base.headlineSmall.copy(fontSize = base.headlineSmall.fontSize * factor),
-        titleMedium = base.titleMedium.copy(fontSize = base.titleMedium.fontSize * factor),
-        titleLarge = base.titleLarge.copy(fontSize = base.titleLarge.fontSize * factor),
-        bodyLarge = base.bodyLarge.copy(fontSize = base.bodyLarge.fontSize * factor),
-        bodyMedium = base.bodyMedium.copy(fontSize = base.bodyMedium.fontSize * factor),
-        labelMedium = base.labelMedium.copy(fontSize = base.labelMedium.fontSize * factor),
-    )
+    val scaledTypography = remember(base, factor) {
+        if (factor == 1f) base else base.copy(
+            headlineSmall = base.headlineSmall.copy(fontSize = base.headlineSmall.fontSize * factor),
+            titleMedium = base.titleMedium.copy(fontSize = base.titleMedium.fontSize * factor),
+            titleLarge = base.titleLarge.copy(fontSize = base.titleLarge.fontSize * factor),
+            bodyLarge = base.bodyLarge.copy(fontSize = base.bodyLarge.fontSize * factor),
+            bodyMedium = base.bodyMedium.copy(fontSize = base.bodyMedium.fontSize * factor),
+            labelMedium = base.labelMedium.copy(fontSize = base.labelMedium.fontSize * factor),
+        )
+    }
 
     LaunchedEffect(articleId) {
         // V0.3.1: history is recorded inside load() once the article row arrives —
         // calling markRead() here raced the load and left history permanently empty.
         viewModel.load(articleId)
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(viewModel) {
         viewModel.events.collect { snackbar.showSnackbar(it.resolve(context)) }
     }
     DisposableEffect(Unit) {
@@ -159,6 +171,9 @@ fun ReaderScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showAppearance = true }) {
+                        Icon(Icons.Filled.TextFields, contentDescription = stringResource(R.string.cd_reader_appearance))
+                    }
                     state.article?.let { article ->
                         IconButton(onClick = { viewModel.toggleReadLater() }) {
                             Icon(
@@ -219,6 +234,120 @@ fun ReaderScreen(
             onDismiss = { showNote = false },
         )
     }
+
+    if (showAppearance) {
+        MaterialTheme(colorScheme = scheme) {
+            ReaderAppearanceSheet(
+                fontScale = ReaderAppearance.clampFontScale(fontScale),
+                themeOption = themeOption,
+                onFontScaleChanged = { next ->
+                    scope.launch {
+                        com.ljt.news.NewsGraph.settingsRepository.setReaderFontScale(ReaderAppearance.clampFontScale(next))
+                    }
+                },
+                onThemeChanged = { option ->
+                    scope.launch {
+                        com.ljt.news.NewsGraph.settingsRepository.setReaderTheme(option.storageKey)
+                    }
+                },
+                onDismiss = { showAppearance = false },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun ReaderAppearanceSheet(
+    fontScale: Int,
+    themeOption: ReaderThemeOption,
+    onFontScaleChanged: (Int) -> Unit,
+    onThemeChanged: (ReaderThemeOption) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                stringResource(R.string.reader_appearance_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                stringResource(R.string.settings_reading_font_size),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                IconButton(
+                    onClick = { onFontScaleChanged(ReaderAppearance.stepFontScale(fontScale, -1)) },
+                    enabled = fontScale > ReaderAppearance.FONT_SCALE_MIN,
+                ) {
+                    Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.reader_font_decrease))
+                }
+                Text(
+                    "${ReaderAppearance.fontScalePercent(fontScale)}%",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+                IconButton(
+                    onClick = { onFontScaleChanged(ReaderAppearance.stepFontScale(fontScale, 1)) },
+                    enabled = fontScale < ReaderAppearance.FONT_SCALE_MAX,
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.reader_font_increase))
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for ((value, labelRes) in listOf(
+                    0 to R.string.settings_reading_font_small,
+                    1 to R.string.settings_reading_font_medium,
+                    2 to R.string.settings_reading_font_large,
+                )) {
+                    FilterChip(
+                        selected = fontScale == value,
+                        onClick = { onFontScaleChanged(value) },
+                        label = { Text(stringResource(labelRes)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.settings_reading_theme),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for ((option, labelRes) in listOf(
+                    ReaderThemeOption.SYSTEM to R.string.settings_reading_theme_system,
+                    ReaderThemeOption.LIGHT to R.string.settings_reading_theme_light,
+                    ReaderThemeOption.SEPIA to R.string.settings_reading_theme_sepia,
+                    ReaderThemeOption.DARK to R.string.settings_reading_theme_dark,
+                )) {
+                    FilterChip(
+                        selected = themeOption == option,
+                        onClick = { onThemeChanged(option) },
+                        label = { Text(stringResource(labelRes)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
 }
 
 @Composable
@@ -258,33 +387,41 @@ private fun ReaderBody(
 
     // Restore the reflow-proof reading anchor once the content has laid out after a fold/unfold,
     // rotation, or process restore.
-    LaunchedEffect(article.id, initialAnchor, scrollState.maxValue, bodyTop, blockBoxes.size) {
+    LaunchedEffect(article.id, initialAnchor) {
         if (anchorRestored || initialAnchor == null) return@LaunchedEffect
-        if (scrollState.maxValue <= 0 && initialAnchor.pageFraction > 0f) return@LaunchedEffect
-        val target = ReadingAnchorMath.offsetFor(
-            anchor = initialAnchor,
-            maxScroll = scrollState.maxValue,
-            bodyTop = bodyTop,
-            blocks = blockBoxes.values.toList(),
-        ) ?: return@LaunchedEffect
-        scrollState.scrollTo(target)
-        anchorRestored = true
-    }
-
-    // Continuously report the current reading anchor once restoration finishes.
-    LaunchedEffect(article.id, scrollState, anchorRestored) {
-        if (!anchorRestored) return@LaunchedEffect
         snapshotFlow {
-            Triple(scrollState.value, scrollState.maxValue, bodyTop)
-        }.distinctUntilChanged().collect { (scroll, maxScroll, bTop) ->
-            val anchor = ReadingAnchorMath.anchorFor(
-                scroll = scroll,
+            Triple(scrollState.maxValue, bodyTop, blockBoxes.size)
+        }.distinctUntilChanged().collect { (maxScroll, bTop, _) ->
+            if (anchorRestored) return@collect
+            if (maxScroll <= 0 && initialAnchor.pageFraction > 0f) return@collect
+            val target = ReadingAnchorMath.offsetFor(
+                anchor = initialAnchor,
                 maxScroll = maxScroll,
                 bodyTop = bTop,
                 blocks = blockBoxes.values.toList(),
-            )
-            onAnchorChanged(anchor)
+            ) ?: return@collect
+            scrollState.scrollTo(target)
+            anchorRestored = true
         }
+    }
+
+    // Report the reading anchor when scrolling settles (or on initial restore) so 60/120fps
+    // pixel drags do not spam SavedStateHandle writes.
+    LaunchedEffect(article.id, scrollState, anchorRestored) {
+        if (!anchorRestored) return@LaunchedEffect
+        snapshotFlow { scrollState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { inProgress ->
+                if (!inProgress) {
+                    val anchor = ReadingAnchorMath.anchorFor(
+                        scroll = scrollState.value,
+                        maxScroll = scrollState.maxValue,
+                        bodyTop = bodyTop,
+                        blocks = blockBoxes.values.toList(),
+                    )
+                    onAnchorChanged(anchor)
+                }
+            }
     }
 
     Box(
@@ -340,21 +477,21 @@ private fun ReaderBody(
             }
         }
         Spacer(Modifier.height(8.dp))
+        val formattedTime = remember(article.publishedAt) { exactTime(article.publishedAt) }
         Text(
             stringResource(
             R.string.reader_meta,
             article.feedName,
-            exactTime(article.publishedAt),
+            formattedTime,
             relativeTime(article.publishedAt),
         ),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        article.link.takeIf { it.isNotBlank() }?.let { link ->
-            domainOf(link)?.let { domain ->
-                Text(domain, style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline)
-            }
+        val domain = remember(article.link) { article.link.takeIf { it.isNotBlank() }?.let(::domainOf) }
+        domain?.let {
+            Text(it, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline)
         }
 
         Spacer(Modifier.height(12.dp))
@@ -417,7 +554,8 @@ private fun ReaderBody(
                 },
                 leadingIcon = { if (state.keyPointing) CircularProgressIndicator(Modifier.height(14.dp).width(14.dp), strokeWidth = 2.dp) },
             )
-            if (state.mode != Bilingual.Mode.ORIGINAL && !Bilingual.isMostlyChinese(article.title)) {
+            val titleIsChinese = remember(article.title) { Bilingual.isMostlyChinese(article.title) }
+            if (state.mode != Bilingual.Mode.ORIGINAL && !titleIsChinese) {
                 AssistChip(
                     onClick = { viewModel.translate(force = false) },
                     label = {
@@ -517,7 +655,8 @@ private fun ReaderBody(
                         state = state,
                         onToggleHighlight = viewModel::toggleHighlight,
                         onBlockPositioned = { idx, localTop, height ->
-                            blockBoxes[idx] = BlockBox(idx, bodyTop + localTop, height)
+                            val newBox = BlockBox(idx, bodyTop + localTop, height)
+                            if (blockBoxes[idx] != newBox) blockBoxes[idx] = newBox
                         },
                     )
                 }
@@ -549,7 +688,9 @@ private fun BilingualBlocks(
         return
     }
     Column {
+        var paragraphIndex = -1
         for ((index, block) in blocks.withIndex()) {
+            val currentParagraphIndex = if (block.kind == Bilingual.Kind.PARAGRAPH) ++paragraphIndex else -1
             Column(
                 Modifier.onGloballyPositioned { coords ->
                     onBlockPositioned(index, coords.positionInParent().y.toInt(), coords.size.height)
@@ -578,7 +719,7 @@ private fun BilingualBlocks(
                     Spacer(Modifier.height(6.dp))
                 }
                 Bilingual.Kind.PARAGRAPH -> {
-                    val highlighted = state.ttsState.currentParagraph == ttsIndexOf(blocks, index)
+                    val highlighted = state.ttsState.currentParagraph == currentParagraphIndex
                     val userHighlighted = index in state.highlights
                     val mainColor =
                         if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -623,9 +764,6 @@ private fun BilingualBlocks(
     }
 }
 
-private fun ttsIndexOf(blocks: List<Bilingual.Block>, blockIndex: Int): Int =
-    blocks.take(blockIndex + 1).count { it.kind == Bilingual.Kind.PARAGRAPH } - 1
-
 @Composable
 private fun OriginalBody(state: ReaderUiState) {
     val article = state.article!!
@@ -656,13 +794,15 @@ private fun FallbackText(article: com.ljt.news.data.db.ArticleEntity) {
     }
 }
 
+private val DOMAIN_REGEX = Regex("https?://([^/]+)")
+
 fun exactTime(epochMillis: Long): String =
     java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).apply {
         timeZone = java.util.TimeZone.getDefault()
     }.format(java.util.Date(epochMillis))
 
 fun domainOf(url: String): String? =
-    Regex("https?://([^/]+)").find(url)?.groupValues?.get(1)
+    DOMAIN_REGEX.find(url)?.groupValues?.get(1)
 
 @Composable
 fun HtmlContent(html: String) {
@@ -679,7 +819,10 @@ private fun AndroidWebView(html: String) {
             }
         },
         update = { webView ->
-            webView.loadDataWithBaseURL(null, wrapHtml(html), "text/html", "utf-8", null)
+            if (webView.tag != html) {
+                webView.tag = html
+                webView.loadDataWithBaseURL(null, wrapHtml(html), "text/html", "utf-8", null)
+            }
         },
     )
 }

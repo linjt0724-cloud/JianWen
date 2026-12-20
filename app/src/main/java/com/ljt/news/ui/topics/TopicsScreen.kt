@@ -16,11 +16,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Checkbox
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,11 +31,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -53,10 +52,12 @@ import com.ljt.news.data.db.FeedEntity
 import com.ljt.news.data.db.TopicEntity
 import com.ljt.news.domain.TopicMatcher
 import com.ljt.news.ui.home.ArticleCard
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -99,7 +100,8 @@ class TopicsViewModel : ViewModel() {
             val sourceIds = TopicMatcher.parseSourceIds(topic.sourceIds)
             articles.filter { TopicMatcher.matches(it, kws, excludes, sourceIds) }.take(100)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     /** Source selector uses stable ids, while UI always renders the current display name. */
     val feeds: StateFlow<List<FeedEntity>> = NewsGraph.feedDao.observeAll()
@@ -151,9 +153,9 @@ fun TopicsScreen(
     onOpenArticle: (Long) -> Unit,
     viewModel: TopicsViewModel = viewModel(),
 ) {
-    val topics by viewModel.topics.collectAsState()
-    val feeds by viewModel.feeds.collectAsState()
-    val feedNames by viewModel.feedNames.collectAsState()
+    val topics by viewModel.topics.collectAsStateWithLifecycle()
+    val feeds by viewModel.feeds.collectAsStateWithLifecycle()
+    val feedNames by viewModel.feedNames.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TopicEntity?>(null) }
 
@@ -220,8 +222,10 @@ fun TopicsScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            val sourceNames = TopicMatcher.parseSourceIds(topic.sourceIds)
-                                .mapNotNull { feedNames[it] }.filter { it.isNotBlank() }
+                            val sourceNames = remember(topic.sourceIds, feedNames) {
+                                TopicMatcher.parseSourceIds(topic.sourceIds)
+                                    .mapNotNull { feedNames[it] }.filter { it.isNotBlank() }
+                            }
                             if (sourceNames.isNotEmpty()) {
                                 Text(
                                     stringResource(R.string.topics_sources_label, sourceNames.joinToString(", ")),
@@ -267,9 +271,9 @@ fun TopicDetailScreen(
     viewModel: TopicsViewModel = viewModel(),
 ) {
     androidx.compose.runtime.LaunchedEffect(topicId) { viewModel.select(topicId) }
-    val topic by viewModel.selectedTopic.collectAsState()
-    val feed by viewModel.feed.collectAsState()
-    val feedNames by viewModel.feedNames.collectAsState()
+    val topic by viewModel.selectedTopic.collectAsStateWithLifecycle()
+    val feed by viewModel.feed.collectAsStateWithLifecycle()
+    val feedNames by viewModel.feedNames.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -277,7 +281,7 @@ fun TopicDetailScreen(
                 title = { Text(topic?.name ?: stringResource(R.string.topic_detail_default_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
                     }
                 },
             )
@@ -315,13 +319,15 @@ fun TopicDetailScreen(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    item(key = "hdr") {
+                    item(key = "hdr", contentType = "topic_header") {
                         Column(Modifier.padding(horizontal = 2.dp, vertical = 2.dp)) {
                             if (topic!!.keywords.isNotBlank()) Text(
                                 stringResource(R.string.topics_keywords_label, topic!!.keywords), style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            val sourceNames = TopicMatcher.parseSourceIds(topic!!.sourceIds).mapNotNull { feedNames[it] }
+                            val sourceNames = remember(topic!!.sourceIds, feedNames) {
+                                TopicMatcher.parseSourceIds(topic!!.sourceIds).mapNotNull { feedNames[it] }
+                            }
                             if (sourceNames.isNotEmpty()) Text(
                                 stringResource(R.string.topics_sources_label, sourceNames.joinToString(", ")), style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
@@ -335,8 +341,9 @@ fun TopicDetailScreen(
                             }
                         }
                     }
-                    items(feed, key = { it.id }) { article ->
-                        ArticleCard(com.ljt.news.data.db.ArticleListRow.from(article)) { onOpenArticle(article.id) }
+                    items(feed, key = { it.id }, contentType = { "article" }) { article ->
+                        val row = remember(article) { com.ljt.news.data.db.ArticleListRow.from(article) }
+                        ArticleCard(row) { onOpenArticle(article.id) }
                     }
                 }
             }
@@ -356,8 +363,10 @@ private fun TopicDialog(
     var excludes by remember { mutableStateOf(initial?.excludeKeywords ?: "") }
     var selectedSources by remember { mutableStateOf(TopicMatcher.parseSourceIds(initial?.sourceIds ?: "").toSet()) }
     var sourceQuery by remember { mutableStateOf("") }
-    val filteredFeeds = if (sourceQuery.isBlank()) feeds else feeds.filter {
-        it.name.contains(sourceQuery, ignoreCase = true) || it.id.contains(sourceQuery, ignoreCase = true)
+    val filteredFeeds = remember(feeds, sourceQuery) {
+        if (sourceQuery.isBlank()) feeds else feeds.filter {
+            it.name.contains(sourceQuery, ignoreCase = true) || it.id.contains(sourceQuery, ignoreCase = true)
+        }
     }
     AlertDialog(
         onDismissRequest = onDismiss,

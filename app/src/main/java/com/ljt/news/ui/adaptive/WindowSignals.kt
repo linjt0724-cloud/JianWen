@@ -6,7 +6,6 @@ import android.content.ContextWrapper
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import kotlinx.coroutines.flow.map
@@ -66,7 +66,7 @@ fun windowFoldState(): State<WindowFold?> {
             }
         }.getOrNull()
     }
-    return flow?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
+    return flow?.collectAsStateWithLifecycle(initialValue = null) ?: remember { mutableStateOf(null) }
 }
 
 /**

@@ -11,23 +11,23 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.ljt.news.MainActivity
-import com.ljt.news.R
 import com.ljt.news.data.db.ArticleEntity
 
 object Notifications {
 
     const val CHANNEL_GENERAL = "news_general"
     const val CHANNEL_IMPORTANT = "news_important"
-    private const val SUMMARY_NOTIFICATION_ID = 10000
+    const val EXTRA_ARTICLE_ID = "notif_article_id"
+    private const val GROUP_CURATED = "news_curated"
     private var nextId: Int = 10001
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_GENERAL, context.getString(R.string.notif_channel_general), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CHANNEL_GENERAL, context.getString(com.ljt.news.R.string.notif_channel_general), NotificationManager.IMPORTANCE_DEFAULT),
         )
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_IMPORTANT, context.getString(R.string.notif_channel_important), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL_IMPORTANT, context.getString(com.ljt.news.R.string.notif_channel_important), NotificationManager.IMPORTANCE_HIGH),
         )
     }
 
@@ -36,87 +36,54 @@ object Notifications {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         } else true
 
-    private fun openAppIntent(context: Context): PendingIntent = PendingIntent.getActivity(
-        context,
-        0,
-        Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        },
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
+    private fun openArticleIntent(context: Context, articleId: Long): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+            if (articleId > 0L) putExtra(EXTRA_ARTICLE_ID, articleId)
+        }
+        val requestCode = if (articleId > 0L) (articleId xor (articleId ushr 32)).toInt() else 0
+        return PendingIntent.getActivity(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
 
-    /** Post one grouped notification per category; important ones also get a high-priority ping. */
+    /**
+     * Post curated notifications only (AI top-rated, keyword-boosted, and 竹新社/TNews365)
+     * with a cleaned BigTextStyle summary and deep link to the target article.
+     */
     fun notifyNewArticles(
         context: Context,
         newArticles: List<ArticleEntity>,
         keywordBoostedKeys: Set<String>,
     ) {
         if (!permissionGranted(context)) return
+        val selected = NotificationSelector.select(newArticles, keywordBoostedKeys)
+        if (selected.isEmpty()) return
         ensureChannels(context)
-        val byCategory = newArticles.groupBy { it.category }
-        var postedImportant = 0
 
-        for ((category, articles) in byCategory) {
-            val important = articles.filter {
-                it.aiRating == 2 || it.dedupKey in keywordBoostedKeys
+        for (item in selected) {
+            val a = item.article
+            val displayTitle = a.titleZh?.takeIf { it.isNotBlank() } ?: a.title
+            val sourcePrefix = if (item.reason == NotificationSelector.Reason.TNEWS365) {
+                a.feedName
+            } else {
+                "🔥 ${a.feedName}"
             }
-            // V0.3.6: category label follows the app UI language; the category ID itself is untouched.
-            val label = com.ljt.news.data.i18n.UiLabels.category(context, category)
-            val countText = context.resources.getQuantityString(
-                R.plurals.new_article_count, articles.size, articles.size,
-            )
-
-            val builder = NotificationCompat.Builder(context, CHANNEL_GENERAL)
-                .setSmallIcon(android.R.drawable.ic_menu_report_image)
-                .setContentTitle(context.getString(R.string.notif_new_articles_title, label, countText))
-                .setStyle(NotificationCompat.InboxStyle().also { b ->
-                    articles.take(5).forEach { b.addLine(it.title) }
-                    if (articles.size > 5) {
-                        b.setSummaryText(
-                            context.resources.getQuantityString(
-                                R.plurals.more_count, articles.size - 5, articles.size - 5,
-                            ),
-                        )
-                    }
-                })
-                .setGroup("cat_$category")
+            val builder = NotificationCompat.Builder(context, CHANNEL_IMPORTANT)
+                .setSmallIcon(android.R.drawable.star_on)
+                .setContentTitle("$sourcePrefix · $displayTitle")
+                .setContentText(item.summary)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(item.summary))
+                .setGroup(GROUP_CURATED)
                 .setAutoCancel(true)
-                .setContentIntent(openAppIntent(context))
+                .setContentIntent(openArticleIntent(context, a.id))
             context.post(builder.build(), nextId++)
-
-            // high-priority pings for important news (max 3 per refresh to avoid spam)
-            for (a in important.take(3 - postedImportant.coerceAtMost(3))) {
-                if (postedImportant >= 3) break
-                NotificationCompat.Builder(context, CHANNEL_IMPORTANT)
-                    .setSmallIcon(android.R.drawable.star_on)
-                    .setContentTitle("🔥 $label · ${a.title}")
-                    .setContentText(a.summaryText?.take(120))
-                    .setGroup("cat_$category")
-                    .setAutoCancel(true)
-                    .setContentIntent(openAppIntent(context))
-                    .build()
-                    .let { context.post(it, nextId++) }
-                postedImportant++
-            }
         }
-
-        // group summary so Android can collapse everything on modern versions
-        val total = newArticles.size
-        val summary = NotificationCompat.Builder(context, CHANNEL_GENERAL)
-            .setSmallIcon(android.R.drawable.ic_menu_report_image)
-            .setContentTitle(context.getString(R.string.notif_summary_title))
-            .setContentText(
-                context.getString(
-                    R.string.notif_summary_text,
-                    context.resources.getQuantityString(R.plurals.item_count, total, total),
-                ),
-            )
-            .setGroup("news_refresh")
-            .setGroupSummary(true)
-            .setAutoCancel(true)
-            .setContentIntent(openAppIntent(context))
-            .build()
-        context.post(summary, SUMMARY_NOTIFICATION_ID)
     }
 
     private fun Context.post(notification: android.app.Notification, id: Int) {

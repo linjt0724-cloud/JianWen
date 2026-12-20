@@ -179,4 +179,5 @@
     <string name="settings_update_android">新版本需要更高的 Android 版本。</string>
     <string name="settings_update_invalid">无法核实更新，当前应用没有更改。</string>
     <string name="settings_update_unavailable">暂时未获取到更新信息，请稍后再试。</string>
+    <string name="settings_reading_theme_sepia">护眼</string>
 </resources>

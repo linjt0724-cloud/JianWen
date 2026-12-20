@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.ljt.news
 
 import com.ljt.news.data.db.ArticleListRow

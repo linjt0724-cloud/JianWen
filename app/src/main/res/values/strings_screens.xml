@@ -35,6 +35,10 @@
     <string name="reader_msg_note_cleared">Note cleared</string>
     <string name="reader_msg_translation_done">Translation finished</string>
     <string name="reader_msg_nothing_to_read">Nothing to read aloud</string>
+    <string name="cd_reader_appearance">Appearance settings</string>
+    <string name="reader_appearance_title">Reading appearance</string>
+    <string name="reader_font_decrease">Decrease font size</string>
+    <string name="reader_font_increase">Increase font size</string>
 
     <!-- ============================ Topics ============================ -->
     <string name="topics_title">My topics</string>
@@ -77,6 +81,9 @@
     <string name="brief_period_daily">Today</string>
     <string name="brief_period_weekly">7 days</string>
     <string name="brief_share_title">Share brief</string>
+    <string name="brief_share_image_action">Share brief image</string>
+    <string name="brief_share_image_footer">Generated locally by JianWen · Curated offline brief</string>
+    <string name="brief_share_image_failed">Could not generate share image. Please try again.</string>
     <string name="brief_share_body">%1$s %2$s brief (%3$s)\n\n%4$s</string>
     <string name="brief_msg_ai_fallback">AI brief failed — a rule-based brief was generated instead.</string>
 
